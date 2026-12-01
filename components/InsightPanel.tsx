@@ -685,7 +685,7 @@ ${selectedSiHua.starName}化${selectedSiHua.siHua}在倪海厦体系中的核心
                   type="button"
                   disabled={loading}
                   onClick={() => handleSend(q)}
-                  className="border border-[var(--zw-line)] bg-[var(--zw-panel)] px-3 py-1.5 text-xs text-[var(--zw-muted)] rounded-[2px] hover:border-[var(--zw-accent)] hover:text-[var(--zw-ink)] transition-colors disabled:opacity-40"
+                  className="rounded-full border border-[var(--zw-line)] bg-[var(--zw-soft)] px-3.5 py-1.5 text-xs text-[var(--zw-muted)] hover:border-[var(--zw-accent)] hover:text-[var(--zw-ink)] transition-colors disabled:opacity-40 cursor-pointer"
                 >
                   {q}
                 </button>
@@ -699,13 +699,13 @@ ${selectedSiHua.starName}化${selectedSiHua.siHua}在倪海厦体系中的核心
                 onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleSend()}
                 placeholder="针对本盘继续追问，如：今年适合换工作吗？"
                 disabled={loading}
-                className="flex-1 border border-[var(--zw-line)] bg-[var(--zw-input)] px-3.5 py-2 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] rounded-[2px] focus:border-[var(--zw-ink)] focus:outline-none"
+                className="flex-1 rounded-full border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-2.5 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => handleSend()}
                 disabled={loading || !input.trim()}
-                className="px-5 py-2 bg-[var(--zw-button)] text-white text-xs font-bold tracking-[0.12em] rounded-[2px] hover:brightness-110 disabled:bg-[var(--zw-soft)] disabled:text-[var(--zw-muted)] disabled:cursor-not-allowed transition-all"
+                className="px-5 py-2.5 rounded-full bg-[var(--zw-button)] text-[var(--zw-button-ink)] text-xs font-bold tracking-[0.08em] hover:opacity-90 disabled:bg-[var(--zw-soft)] disabled:text-[var(--zw-muted)] disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 {loading ? '…' : '追问'}
               </button>
@@ -720,7 +720,7 @@ ${selectedSiHua.starName}化${selectedSiHua.siHua}在倪海厦体系中的核心
               <button
                 type="button"
                 onClick={onUnlockRequest}
-                className="shrink-0 border border-[var(--zw-ink)] bg-[var(--zw-panel)] px-4 py-1.5 text-xs font-bold text-[var(--zw-ink)] rounded-[2px] hover:border-[var(--zw-accent)] hover:text-[var(--zw-accent)] transition-colors"
+                className="shrink-0 rounded-full bg-[var(--zw-button)] text-[var(--zw-button-ink)] px-4 py-2 text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
               >
                 解锁追问
               </button>

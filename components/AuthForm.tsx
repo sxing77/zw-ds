@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { clearAccountCache, commercePost } from '@/lib/commerce/client';
+import styles from './ZiweiSite.module.css';
 
 interface AuthFormProps {
   enabled: boolean;
@@ -11,6 +12,17 @@ interface AuthFormProps {
   returnTo: string;
   loginFailed?: boolean;
   currentEmail?: string;
+}
+
+function GoogleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z" />
+      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.4 7.3 24 12 24z" />
+      <path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10.1 0 12s.5 3.8 1.3 5.4l4-3.1z" />
+      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.3 2.6 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+    </svg>
+  );
 }
 
 export default function AuthForm({
@@ -30,22 +42,22 @@ export default function AuthForm({
 
   if (!enabled) {
     return (
-      <div className="border border-[var(--zw-line)] border-t-[1.5px] border-t-[var(--zw-ink)] bg-[var(--zw-panel)] p-6 rounded-[2px] space-y-3">
-        <h2 className="font-serif text-lg font-extrabold text-[var(--zw-ink)]">
-          账号与云端服务尚未开启
+      <div className={`${styles.bentoCard} p-7 md:p-8 space-y-4 max-w-xl`}>
+        <span className="inline-block px-3 py-1 rounded-full bg-[var(--zw-soft)] text-[var(--zw-muted)] text-xs font-semibold">
+          账号服务未启用
+        </span>
+        <h2 className="font-serif text-xl font-extrabold text-[var(--zw-ink)]">
+          云端账号与订单同步尚未开启
         </h2>
         <p className="text-xs text-[var(--zw-muted)] leading-relaxed">
-          当前运行环境尚未配置数据库（<code className="text-[var(--zw-ink)]">DATABASE_URL</code>），云端登录、注册与跨设备订单同步暂不可用。
+          当前运行环境尚未配置数据库（<code className="text-[var(--zw-ink)]">DATABASE_URL</code>），云端登录、注册与跨设备订单同步暂不可用。你仍可正常使用免费排盘与本地生辰档案功能。
         </p>
-        <p className="text-xs text-[var(--zw-muted)] leading-relaxed">
-          你仍可正常使用紫微排盘、主星批注试读，以及保存在本机浏览器的生辰档案快速选择功能。
-        </p>
-        <div className="pt-2">
+        <div className="pt-1">
           <Link
             href="/chart"
-            className="inline-flex items-center justify-center bg-[var(--zw-button)] text-white px-5 py-2.5 text-xs font-bold tracking-[0.12em] rounded-[2px] hover:brightness-110 transition-all"
+            className="inline-flex items-center justify-center rounded-full bg-[var(--zw-button)] text-[var(--zw-button-ink)] px-6 py-2.5 text-xs font-bold hover:opacity-90 transition-opacity"
           >
-            前往紫微排盘
+            前往紫微排盘 →
           </Link>
         </div>
       </div>
@@ -53,18 +65,30 @@ export default function AuthForm({
   }
 
   if (currentEmail) {
+    const initial = currentEmail.slice(0, 1).toUpperCase();
     return (
-      <div className="border border-[var(--zw-line)] border-t-[1.5px] border-t-[var(--zw-ink)] bg-[var(--zw-panel)] p-6 rounded-[2px] space-y-4">
-        <div>
-          <div className="text-xs text-[var(--zw-muted)]">当前已登录账号</div>
-          <div className="mt-1 font-serif text-lg font-bold text-[var(--zw-ink)]">{currentEmail}</div>
+      <div className={`${styles.bentoCard} p-7 md:p-8 max-w-xl space-y-6`}>
+        <div className="flex items-center gap-4">
+          <span className="w-12 h-12 rounded-full bg-[var(--zw-button)] text-[var(--zw-button-ink)] font-bold text-base flex items-center justify-center shrink-0">
+            {initial}
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs text-[var(--zw-muted)]">当前已登录账号</div>
+            <div className="mt-0.5 font-serif text-xl font-extrabold text-[var(--zw-ink)] truncate">{currentEmail}</div>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 pt-2 border-t border-[var(--zw-line)]">
           <Link
             href="/account/reports"
-            className="inline-flex items-center justify-center bg-[var(--zw-button)] text-white px-5 py-2.5 text-xs font-bold tracking-[0.12em] rounded-[2px] hover:brightness-110 transition-all"
+            className="inline-flex items-center justify-center rounded-full bg-[var(--zw-button)] text-[var(--zw-button-ink)] px-6 py-2.5 text-xs font-bold hover:opacity-90 transition-opacity"
           >
-            查看我的报告
+            查看我的报告 →
+          </Link>
+          <Link
+            href="/chart"
+            className="inline-flex items-center justify-center rounded-full border border-[var(--zw-line)] bg-[var(--zw-soft)] px-5 py-2.5 text-xs font-semibold text-[var(--zw-ink)] hover:border-[var(--zw-accent)] transition-colors"
+          >
+            前往排盘
           </Link>
           <button
             type="button"
@@ -79,12 +103,12 @@ export default function AuthForm({
                 setBusy(false);
               }
             }}
-            className="inline-flex items-center justify-center border border-[var(--zw-line)] px-5 py-2.5 text-xs font-semibold text-[var(--zw-ink)] rounded-[2px] hover:border-[var(--zw-accent)] hover:text-[var(--zw-accent)] transition-colors"
+            className="inline-flex items-center justify-center rounded-full border border-[var(--zw-line)] px-5 py-2.5 text-xs font-semibold text-[var(--zw-muted)] hover:text-[var(--zw-ink)] hover:border-[var(--zw-ink)] transition-colors cursor-pointer"
           >
             退出登录
           </button>
         </div>
-        {error && <p role="alert" className="text-xs text-[var(--zw-accent)]">{error}</p>}
+        {error && <p role="alert" className="text-xs text-[#C4362B]">{error}</p>}
       </div>
     );
   }
@@ -108,137 +132,196 @@ export default function AuthForm({
   }
 
   return (
-    <div className="border border-[var(--zw-line)] border-t-[1.5px] border-t-[var(--zw-ink)] bg-[var(--zw-panel)] p-6 rounded-[2px] space-y-5">
-      {/* 模式切换 */}
-      <div className="grid grid-cols-2 border-b border-[var(--zw-line)]">
-        <button
-          type="button"
-          onClick={() => { setMode('login'); setError(''); }}
-          className={`pb-2.5 text-sm font-serif font-bold border-b-2 transition-colors ${
-            mode === 'login'
-              ? 'border-[var(--zw-accent)] text-[var(--zw-accent)]'
-              : 'border-transparent text-[var(--zw-muted)] hover:text-[var(--zw-ink)]'
-          }`}
+    <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+      {/* 左侧 Apple Bento 品牌价值卡 */}
+      <div className={`${styles.bentoDark} md:col-span-6 p-7 md:p-9 flex flex-col justify-between min-h-[380px] relative overflow-hidden`}>
+        <svg
+          className={`${styles.astrolabeSpin} pointer-events-none absolute -right-24 -bottom-24 w-72 h-72 opacity-20`}
+          viewBox="0 0 320 320"
+          fill="none"
+          aria-hidden="true"
         >
-          邮箱登录
-        </button>
-        <button
-          type="button"
-          onClick={() => { setMode('register'); setError(''); }}
-          className={`pb-2.5 text-sm font-serif font-bold border-b-2 transition-colors ${
-            mode === 'register'
-              ? 'border-[var(--zw-accent)] text-[var(--zw-accent)]'
-              : 'border-transparent text-[var(--zw-muted)] hover:text-[var(--zw-ink)]'
-          }`}
-        >
-          注册新账号
-        </button>
+          <circle cx="160" cy="160" r="140" stroke="#E5C37E" strokeWidth="0.9" />
+          <circle cx="160" cy="160" r="98" stroke="#E5C37E" strokeWidth="0.8" strokeDasharray="4 6" />
+        </svg>
+
+        <div className="relative z-10 space-y-3.5">
+          <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 text-[#F2D79B] text-xs font-medium">
+            云端命书库 · 跨设备同步
+          </span>
+          <h2 className="font-serif text-2xl md:text-3xl font-extrabold text-white leading-snug">
+            一次登录，<br />珍藏每一张命盘与详批。
+          </h2>
+          <p className="text-xs text-zinc-400 leading-relaxed max-w-sm">
+            支持 Google 一键登录与邮箱密码双通道，同一邮箱自动合并历史订单与生辰档案，手机与电脑无缝查阅。
+          </p>
+        </div>
+
+        <div className="relative z-10 grid grid-cols-2 gap-3 pt-8">
+          <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
+            <div className="text-xs font-bold text-white">严格权限隔离</div>
+            <div className="text-[11px] text-zinc-400 mt-1">已购报告仅归属下单本人可见</div>
+          </div>
+          <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
+            <div className="text-xs font-bold text-white">生辰快捷切盘</div>
+            <div className="text-[11px] text-zinc-400 mt-1">云端保存家人与伴侣出生档案</div>
+          </div>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="auth-email" className="block text-xs font-semibold text-[var(--zw-ink)]">
-            邮箱地址
-          </label>
-          <input
-            id="auth-email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="name@example.com"
-            className="w-full border border-[var(--zw-line)] bg-[var(--zw-input)] px-3.5 py-2.5 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] rounded-[2px] focus:border-[var(--zw-ink)] focus:outline-none"
-          />
+      {/* 右侧纯白 Bento 登录与注册表单卡 */}
+      <div className={`${styles.bentoCard} md:col-span-6 p-7 md:p-9 flex flex-col justify-center space-y-5`}>
+        <div>
+          <h2 className="font-serif text-2xl font-extrabold text-[var(--zw-ink)]">
+            {mode === 'login' ? '欢迎回来' : '创建你的账号'}
+          </h2>
+          <p className="text-xs text-[var(--zw-muted)] mt-1">
+            {googleEnabled ? '推荐使用 Google 账号 3 秒快捷登录，或使用邮箱密码' : '使用邮箱与密码登录或免费注册'}
+          </p>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="auth-password" className="block text-xs font-semibold text-[var(--zw-ink)]">
-            密码{mode === 'register' ? '（至少 8 位）' : ''}
-          </label>
-          <input
-            id="auth-password"
-            type="password"
-            required
-            minLength={mode === 'register' ? 8 : 1}
-            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            placeholder={mode === 'register' ? '请设置至少 8 位密码' : '请输入密码'}
-            className="w-full border border-[var(--zw-line)] bg-[var(--zw-input)] px-3.5 py-2.5 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] rounded-[2px] focus:border-[var(--zw-ink)] focus:outline-none"
-          />
+        {/* Google 一键登录主入口 */}
+        {googleEnabled && (
+          <a
+            href={'/api/commerce/google?return=' + encodeURIComponent(returnTo)}
+            onClick={() => clearAccountCache()}
+            className="w-full min-h-[46px] px-4 rounded-full bg-[var(--zw-button)] text-[var(--zw-button-ink)] text-xs font-bold flex items-center justify-center gap-2.5 hover:opacity-90 transition-opacity"
+          >
+            <GoogleIcon />
+            使用 Google 账号一键继续
+          </a>
+        )}
+
+        {googleEnabled && (
+          <div className="flex items-center gap-3 text-[11px] text-[var(--zw-muted)]">
+            <span className="flex-1 h-px bg-[var(--zw-line)]" />
+            <span>或使用邮箱密码</span>
+            <span className="flex-1 h-px bg-[var(--zw-line)]" />
+          </div>
+        )}
+
+        {/* 胶囊模式切换 */}
+        <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--zw-soft)] gap-1">
+          <button
+            type="button"
+            onClick={() => { setMode('login'); setError(''); }}
+            className={`py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+              mode === 'login'
+                ? 'bg-[var(--zw-panel)] text-[var(--zw-ink)] shadow-sm'
+                : 'text-[var(--zw-muted)] hover:text-[var(--zw-ink)]'
+            }`}
+          >
+            邮箱登录
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode('register'); setError(''); }}
+            className={`py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+              mode === 'register'
+                ? 'bg-[var(--zw-panel)] text-[var(--zw-ink)] shadow-sm'
+                : 'text-[var(--zw-muted)] hover:text-[var(--zw-ink)]'
+            }`}
+          >
+            注册新账号
+          </button>
         </div>
 
-        {mode === 'register' && (
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="space-y-1.5">
-            <label htmlFor="auth-password-confirm" className="block text-xs font-semibold text-[var(--zw-ink)]">
-              确认密码
+            <label htmlFor="auth-email" className="block text-xs font-semibold text-[var(--zw-ink)]">
+              邮箱地址
             </label>
             <input
-              id="auth-password-confirm"
-              type="password"
+              id="auth-email"
+              type="email"
               required
-              minLength={8}
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={e => setConfirmPassword(e.target.value)}
-              placeholder="再次输入密码"
-              className="w-full border border-[var(--zw-line)] bg-[var(--zw-input)] px-3.5 py-2.5 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] rounded-[2px] focus:border-[var(--zw-ink)] focus:outline-none"
+              autoComplete="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="w-full rounded-2xl border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-3 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none transition-colors"
             />
           </div>
-        )}
 
-        {error && (
-          <p role="alert" className="text-xs text-[var(--zw-accent)]">
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full min-h-[42px] bg-[var(--zw-button)] text-white text-xs font-bold tracking-[0.14em] rounded-[2px] hover:brightness-110 transition-all disabled:opacity-50"
-        >
-          {busy ? '处理中…' : mode === 'register' ? '注册并登录' : '登录'}
-        </button>
-      </form>
-
-      {(googleEnabled || localTest) && (
-        <div className="border-t border-dashed border-[var(--zw-line)] pt-4 space-y-2.5">
-          <div className="text-[11px] text-[var(--zw-muted)]">其他登录方式</div>
-          <div className="flex flex-wrap gap-2.5">
-            {googleEnabled && (
-              <a
-                href={'/api/commerce/google?return=' + encodeURIComponent(returnTo)}
-                onClick={() => clearAccountCache()}
-                className="inline-flex items-center justify-center border border-[var(--zw-line)] bg-transparent px-4 py-2 text-xs font-semibold text-[var(--zw-ink)] rounded-[2px] hover:border-[var(--zw-ink)] transition-colors"
-              >
-                使用 Google 登录
-              </a>
-            )}
-            {localTest && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setError('');
-                  try {
-                    await commercePost('local-login', { account: 'buyer' });
-                    window.location.assign(returnTo);
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : '登录失败。');
-                    setBusy(false);
-                  }
-                }}
-                className="inline-flex items-center justify-center border border-[var(--zw-line)] bg-transparent px-4 py-2 text-xs font-semibold text-[var(--zw-ink)] rounded-[2px] hover:border-[var(--zw-ink)] transition-colors"
-              >
-                使用本地测试账号
-              </button>
-            )}
+          <div className="space-y-1.5">
+            <label htmlFor="auth-password" className="block text-xs font-semibold text-[var(--zw-ink)]">
+              密码{mode === 'register' ? '（至少 8 位）' : ''}
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              required
+              minLength={mode === 'register' ? 8 : 1}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder={mode === 'register' ? '请设置至少 8 位密码' : '请输入密码'}
+              className="w-full rounded-2xl border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-3 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none transition-colors"
+            />
           </div>
-        </div>
-      )}
+
+          {mode === 'register' && (
+            <div className="space-y-1.5">
+              <label htmlFor="auth-password-confirm" className="block text-xs font-semibold text-[var(--zw-ink)]">
+                确认密码
+              </label>
+              <input
+                id="auth-password-confirm"
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                placeholder="再次输入密码"
+                className="w-full rounded-2xl border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-3 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none transition-colors"
+              />
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="text-xs font-medium text-[#C4362B] px-1">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className={`w-full min-h-[44px] rounded-full text-xs font-bold tracking-[0.08em] transition-all cursor-pointer disabled:opacity-50 ${
+              googleEnabled
+                ? 'border border-[var(--zw-line)] bg-[var(--zw-soft)] text-[var(--zw-ink)] hover:border-[var(--zw-ink)]'
+                : 'bg-[var(--zw-button)] text-[var(--zw-button-ink)] hover:opacity-90'
+            }`}
+          >
+            {busy ? '处理中…' : mode === 'register' ? '注册并登录' : '邮箱登录'}
+          </button>
+        </form>
+
+        {localTest && (
+          <div className="pt-3 border-t border-[var(--zw-line)] flex items-center justify-between gap-2">
+            <span className="text-[11px] text-[var(--zw-muted)]">本地开发快捷入口</span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError('');
+                try {
+                  await commercePost('local-login', { account: 'buyer' });
+                  window.location.assign(returnTo);
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : '登录失败。');
+                  setBusy(false);
+                }
+              }}
+              className="px-4 py-1.5 rounded-full border border-[var(--zw-line)] bg-[var(--zw-soft)] text-xs font-semibold text-[var(--zw-ink)] hover:border-[var(--zw-accent)] transition-colors cursor-pointer"
+            >
+              使用本地测试账号
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

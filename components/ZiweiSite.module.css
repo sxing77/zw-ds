@@ -1,16 +1,22 @@
 .site, .zwDialog {
-  --zw-paper: #f7f2e8;
-  --zw-panel: #fffcf6;
-  --zw-input: #fffdf8;
-  --zw-ink: #29241d;
-  --zw-muted: #645b4f;
-  --zw-line: #d9cebd;
-  --zw-soft: #eee5d6;
-  --zw-accent: #8c352b;
-  --zw-accent-soft: #f4e3d7;
-  --zw-button: #8c352b;
-  --zw-serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
-  --zw-shadow: 0 18px 48px #4e38200d;
+  --zw-paper: #F5F5F7;
+  --zw-panel: #FFFFFF;
+  --zw-input: #F2F2F5;
+  --zw-ink: #1D1D1F;
+  --zw-muted: #6E6E73;
+  --zw-line: rgba(0, 0, 0, 0.08);
+  --zw-soft: #ECECF0;
+  --zw-accent: #9A6B27;
+  --zw-accent-soft: #FFF8EB;
+  --zw-button: #111113;
+  --zw-button-ink: #FFFFFF;
+  --zw-dark-card: #111113;
+  --zw-dark-ink: #F5F5F7;
+  --zw-dark-muted: #A1A1AA;
+  --zw-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --zw-shadow: 0 4px 24px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+  --zw-shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.08);
+  --zw-radius: 22px;
 }
 .site {
   min-height: 100vh;
@@ -18,83 +24,156 @@
   flex-direction: column;
   background: var(--zw-paper);
   color: var(--zw-ink);
-  font-family: "Instrument Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: -apple-system, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-x: clip;
 }
 
 :global([data-theme='dark']) .site,
 :global([data-theme='dark']) .zwDialog {
-  --zw-paper: #211d19;
-  --zw-panel: #2a241f;
-  --zw-input: #302821;
-  --zw-ink: #fbecdb;
-  --zw-muted: #c6b3a1;
-  --zw-line: #514136;
-  --zw-soft: #372c24;
-  --zw-accent: #ffa597;
-  --zw-accent-soft: #492d27;
-  --zw-button: #a04438;
-  --zw-shadow: 0 18px 48px #0003;
+  --zw-paper: #09090B;
+  --zw-panel: #131316;
+  --zw-input: #1C1C21;
+  --zw-ink: #F5F5F7;
+  --zw-muted: #A1A1AA;
+  --zw-line: rgba(255, 255, 255, 0.09);
+  --zw-soft: #1B1B20;
+  --zw-accent: #E5C37E;
+  --zw-accent-soft: rgba(229, 195, 126, 0.12);
+  --zw-button: #F5F5F7;
+  --zw-button-ink: #09090B;
+  --zw-dark-card: #17171C;
+  --zw-dark-ink: #FAFAFA;
+  --zw-dark-muted: #A1A1AA;
+  --zw-shadow: 0 16px 44px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --zw-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.62);
   color-scheme: dark;
 }
 
 .site :is(a, button, summary, [tabindex='0']):focus-visible {
   outline: 2px solid var(--zw-accent);
-  outline-offset: 4px;
+  outline-offset: 3px;
 }
 
-.header { border-bottom: 1px solid var(--zw-line); }
+/* ─── Apple 悬浮胶囊顶栏 ─────────────────────────────────── */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: 12px;
+  padding-bottom: 6px;
+  background: linear-gradient(to bottom, var(--zw-paper) 65%, transparent);
+  pointer-events: none;
+}
 .headerInner, .container, .footerInner {
-  width: min(1120px, calc(100% - 64px));
+  width: min(1160px, calc(100% - 48px));
   margin-inline: auto;
 }
-
-.headerInner, .footerInner {
+.headerInner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+  padding: 6px 14px 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--zw-line);
+  background: color-mix(in srgb, var(--zw-panel) 84%, transparent);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: var(--zw-shadow);
+}
+.footerInner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 
-.headerInner { min-height: 72px; }
 .brand, .nav, .footer nav { display: flex; align-items: center; }
 .brand {
   gap: 10px;
   font-family: var(--zw-serif);
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 800;
-  letter-spacing: .05em;
+  letter-spacing: .04em;
   white-space: nowrap;
+  color: var(--zw-ink);
 }
 
 .brandSeal {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
-  border-radius: 7px 7px 7px 2px;
+  border-radius: 999px;
   background: var(--zw-button);
-  color: #fff9ee;
-  font-size: 13px;
+  color: var(--zw-button-ink);
+  font-size: 12px;
+  font-weight: 800;
   letter-spacing: 0;
 }
 
-.nav { gap: clamp(14px, 2.5vw, 32px); font-size: 14px; color: var(--zw-muted); }
-.nav a { padding-block: 10px; white-space: nowrap; border-bottom: 1.5px solid transparent; transition: color .15s, border-color .15s; }
-.nav a:hover { color: var(--zw-accent); }
-.nav .navActive { color: var(--zw-accent); font-weight: 700; border-bottom-color: var(--zw-accent); }
+.nav { gap: 4px; font-size: 13px; color: var(--zw-muted); }
+.nav a {
+  padding: 7px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-weight: 500;
+  transition: color .16s ease, background-color .16s ease;
+}
+.nav a:hover { color: var(--zw-ink); background: var(--zw-soft); }
+.nav .navActive {
+  color: var(--zw-ink);
+  background: var(--zw-soft);
+  font-weight: 700;
+}
 .themeToggle {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   border: 1px solid var(--zw-line);
-  border-radius: 4px;
+  border-radius: 999px;
+  background: var(--zw-panel);
   color: var(--zw-muted);
-  font-size: 16px;
+  font-size: 14px;
+  transition: color .15s, border-color .15s, background-color .15s;
 }
-.themeToggle:hover { color: var(--zw-accent); border-color: var(--zw-accent); }
+.themeToggle:hover { color: var(--zw-ink); border-color: var(--zw-accent); background: var(--zw-soft); }
 .darkIcon, :global([data-theme='dark']) .lightIcon { display: none; }
 :global([data-theme='dark']) .darkIcon { display: inline; }
+
+/* ─── Apple Bento 公共卡片原语 ───────────────────────────── */
+.bentoCard {
+  background: var(--zw-panel);
+  border: 1px solid var(--zw-line);
+  border-radius: var(--zw-radius);
+  box-shadow: var(--zw-shadow);
+  transition: transform .24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .24s ease, border-color .2s ease;
+}
+.bentoCardHover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--zw-shadow-lg);
+}
+.bentoDark {
+  background: var(--zw-dark-card);
+  color: var(--zw-dark-ink);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--zw-radius);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.16);
+}
+@keyframes spinAstrolabe {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.astrolabeSpin {
+  animation: spinAstrolabe 52s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .astrolabeSpin { animation: none; }
+  .bentoCard { transition: none; }
+}
 
 .container { flex: 1; }
 .workspace {
@@ -125,11 +204,11 @@
   margin-bottom: 20px;
 }
 .hemingCard {
-  padding: clamp(16px, 3vw, 28px);
+  padding: clamp(18px, 3vw, 28px);
   border: 1px solid var(--zw-line);
-  border-top: 1.5px solid var(--zw-ink);
-  border-radius: 2px;
+  border-radius: var(--zw-radius);
   background: var(--zw-panel);
+  box-shadow: var(--zw-shadow);
 }
 .hemingLabel {
   display: block;
@@ -140,15 +219,21 @@
 }
 .hemingStart { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .hemingPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 44px;
-  padding: 8px 20px;
-  border-radius: 2px;
+  padding: 0 22px;
+  border-radius: 999px;
   background: var(--zw-button);
-  color: #fff;
+  color: var(--zw-button-ink);
+  font-size: 13px;
   font-weight: 700;
+  transition: filter .16s ease, transform .15s ease;
 }
-.hemingPrimary:hover { filter: brightness(1.12); }
-.hemingError { color: var(--zw-accent); font-size: 13px; }
+.hemingPrimary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.hemingError { color: #C4362B; font-size: 13px; }
 .hemingResults { display: grid; gap: 16px; margin-block: 32px; }
 .hemingResultHeading h2, .hemingOffer h2, .hemingAiHeading {
   font-family: var(--zw-serif);
@@ -165,11 +250,11 @@
 .hemingNatal, .hemingDirection {
   min-width: 0;
   margin: 0;
-  padding: clamp(12px, 2vw, 20px);
+  padding: clamp(16px, 2.2vw, 24px);
   border: 1px solid var(--zw-line);
-  border-top: 1.5px solid var(--zw-ink);
-  border-radius: 2px;
+  border-radius: var(--zw-radius);
   background: var(--zw-panel);
+  box-shadow: var(--zw-shadow);
 }
 .hemingNatal figcaption, .hemingDirection h3 {
   font-family: var(--zw-serif);
@@ -208,29 +293,32 @@
 .hemingDirection dd { margin-top: 4px; color: var(--zw-muted); font-size: 13px; }
 .hemingDirection dd span + span { margin-inline-start: 0.35em; }
 .hemingTags { display: flex; flex-wrap: wrap; gap: 6px; }
-.hemingTags span { padding: 3px 8px; border: 1px solid var(--zw-line); border-radius: 2px; background: var(--zw-soft); }
+.hemingTags span { padding: 4px 10px; border: 1px solid var(--zw-line); border-radius: 999px; background: var(--zw-soft); font-size: 12px; }
 .hemingOffer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 15px;
-  padding: clamp(16px, 3vw, 26px);
+  padding: clamp(20px, 3vw, 28px);
   border: 1px solid var(--zw-line);
-  border-left: 2px solid var(--zw-accent);
-  border-radius: 2px;
-  background: var(--zw-accent-soft);
+  border-radius: var(--zw-radius);
+  background: var(--zw-dark-card);
+  color: var(--zw-dark-ink);
+  box-shadow: var(--zw-shadow-lg);
 }
+.hemingOffer p { color: var(--zw-dark-muted); }
 .hemingOfferAction { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.hemingOfferAction span { display: block; color: var(--zw-muted); font-size: 11px; }
-.hemingOfferAction strong { font-size: 21px; font-weight: 800; }
+.hemingOfferAction span { display: block; color: var(--zw-dark-muted); font-size: 11px; }
+.hemingOfferAction strong { font-size: 21px; font-weight: 800; color: #E5C37E; }
 .hemingReportDialog { max-height: 90dvh; overflow: auto; }
 .hemingChapters { display: grid; gap: 10px; margin: 16px 0 0 19px; list-style: decimal; font-size: 14px; }
 .hemingChapters p { margin-top: 1px; color: var(--zw-muted); font-size: 13px; }
 .hemingReportSample {
   margin-top: 16px;
-  padding: 10px 12px;
-  border-left: 2px solid var(--zw-accent);
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--zw-line);
   background: var(--zw-soft);
   font-size: 13px;
 }
@@ -241,13 +329,13 @@
 .hemingReportBody h4 { margin-top: 8px; font-size: 13px; font-weight: 700; }
 .hemingReportBody :is(p, ul) { margin-top: 5px; color: var(--zw-muted); font-size: 13px; line-height: 1.65; }
 .hemingReportBody ul { padding-inline-start: 18px; list-style: disc; }
-.commercePage { width: min(100%, 760px); margin: 36px auto 64px; line-height: 1.7; }
-.commercePage h1 { font: 800 clamp(26px, 5vw, 40px) var(--zw-serif); margin-bottom: 18px; }
+.commercePage { width: min(100%, 980px); margin: 28px auto 72px; line-height: 1.7; }
+.commercePage h1 { font: 800 clamp(26px, 4vw, 36px) var(--zw-serif); letter-spacing: -0.01em; margin-bottom: 18px; }
 .commercePage h2 { font-size: 18px; font-weight: 750; }
 .commercePage h3 { font-weight: 700; }
 .commercePage code { overflow-wrap: anywhere; }
 .commercePage a:not([class]) { color: var(--zw-accent); text-decoration: underline; }
-.commerceStack { display: grid; gap: 12px; }
+.commerceStack { display: grid; gap: 16px; }
 .commerceActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .commercePage button:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 680px) {
@@ -293,11 +381,11 @@
 .formPanel {
   grid-area: form;
   min-width: 0;
-  padding: clamp(20px, 3vw, 34px);
+  padding: clamp(20px, 3vw, 32px);
   border: 1px solid var(--zw-line);
-  border-top: 2px solid var(--zw-accent);
-  border-radius: 2px;
+  border-radius: var(--zw-radius);
   background: var(--zw-panel);
+  box-shadow: var(--zw-shadow);
 }
 .formHeader {
   display: flex;
@@ -447,37 +535,39 @@
   justify-content: center;
   gap: 8px;
   min-height: 40px;
-  padding: 6px 14px;
+  padding: 6px 16px;
   border: 1px solid var(--zw-line);
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--zw-panel);
-  color: var(--zw-accent);
+  color: var(--zw-ink);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
+  transition: border-color .15s, background-color .15s, transform .15s;
 }
-.secondaryButton:hover { border-color: var(--zw-accent); background: var(--zw-accent-soft); }
+.secondaryButton:hover { border-color: var(--zw-accent); background: var(--zw-soft); transform: translateY(-1px); }
 
 .resultGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 33%);
   align-items: start;
   gap: 16px;
 }
 .boardPanel, .detailPanel {
   min-width: 0;
   border: 1px solid var(--zw-line);
-  border-radius: 12px;
+  border-radius: var(--zw-radius);
   background: var(--zw-panel);
+  box-shadow: var(--zw-shadow);
 }
-.boardPanel { padding: 13px; }
-.boardHint { margin-bottom: 9px; color: var(--zw-muted); font-size: 13px; }
+.boardPanel { padding: 16px; }
+.boardHint { margin-bottom: 10px; color: var(--zw-muted); font-size: 13px; }
 .boardScroll { overflow-x: auto; }
 .chartGrid {
   position: relative;
   display: grid;
   overflow: hidden;
   min-width: 435px;
-  border-radius: 2px;
+  border-radius: 14px;
 }
 .chartGrid [role='button']:focus-visible { outline-offset: -3px; }
 .swipeHint { display: none; color: var(--zw-muted); font-size: 12px; margin-bottom: 8px; }
@@ -511,46 +601,58 @@
 }
 @media (max-width: 510px) {
   .swipeHint { display: block; }
-  .headerInner { min-height: 0; display: grid; gap: 2px 8px; grid-template-columns: minmax(0, 1fr) auto; padding-block: 9px 3px; }
-  .nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; gap: 8px; }
-  .themeToggle { grid-column: 2; grid-row: 1; }
+  .headerInner {
+    min-height: 0;
+    border-radius: 22px;
+    display: grid;
+    gap: 6px 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px 14px;
+  }
+  .nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; gap: 4px; }
+  .nav a { padding: 6px 8px; font-size: 12px; }
   .footerInner { align-items: flex-start; flex-direction: column; gap: 9px; }
 }
 
-/* ─── 首屏非对称布局与名人实盘锚点 ───────────────────────── */
+/* ─── Apple Bento 顶部控件与工作区 ───────────────────────── */
 .scriptToggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 34px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 11px;
   border: 1px solid var(--zw-line);
-  border-radius: 2px;
+  border-radius: 999px;
+  background: var(--zw-panel);
   color: var(--zw-muted);
   font-size: 12px;
   font-weight: 600;
-  transition: color .15s, border-color .15s;
+  transition: color .15s, border-color .15s, background-color .15s;
 }
-.scriptToggle:hover { color: var(--zw-accent); border-color: var(--zw-accent); }
+.scriptToggle:hover { color: var(--zw-ink); border-color: var(--zw-accent); background: var(--zw-soft); }
 
-.workspace { padding-block: 34px 44px; }
+.workspace { padding-block: 24px 36px; }
 .modeBanner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 14px;
+  padding: 12px 18px;
   margin-bottom: 20px;
-  border-bottom: 1px solid var(--zw-line);
+  border-radius: 999px;
+  border: 1px solid var(--zw-line);
+  background: var(--zw-panel);
+  box-shadow: var(--zw-shadow);
   font-size: 13px;
   color: var(--zw-muted);
 }
 .modeSwitchLink {
-  color: var(--zw-accent);
+  color: var(--zw-ink);
   font-weight: 600;
-  border-bottom: 1px solid var(--zw-line);
-  padding-bottom: 1px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--zw-soft);
 }
-.modeSwitchLink:hover { border-color: var(--zw-accent); }
+.modeSwitchLink:hover { color: var(--zw-accent); }
 
 .homeHero {
   display: grid;
@@ -655,18 +757,18 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0 28px;
-  border-radius: 2px;
+  padding: 0 26px;
+  border-radius: 999px;
   background: var(--zw-button);
-  color: #fff9ee;
-  font-size: 14px;
+  color: var(--zw-button-ink);
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   cursor: pointer;
   transition: filter .18s ease, transform .15s ease;
 }
-.primaryCta:hover { filter: brightness(1.08); }
-.primaryCta:active { transform: translateY(1px); }
+.primaryCta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.primaryCta:active { transform: translateY(0); }
 .homeSubLinks {
   display: flex;
   flex-wrap: wrap;

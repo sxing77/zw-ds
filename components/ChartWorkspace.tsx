@@ -590,10 +590,10 @@ export default function ChartWorkspace({ sharedForm, purchaseEnabled = false, on
           </aside>
         </div>
 
-        {/* ═══ 下半屏：全宽书卷式命书批注与详批区（左目录 + 右宽幅正文）═══ */}
+        {/* ═══ 下半屏：Apple Bento 命书批注与详批区（左目录 + 右宽幅正文）═══ */}
         <section
           id="insight-section"
-          className="mt-12 border-t-[1.5px] border-[var(--zw-ink)] pt-8 scroll-mt-6"
+          className={`${styles.bentoCard} mt-8 p-6 md:p-8 scroll-mt-24`}
           aria-label="命书批注与详批"
         >
           <InsightPanel

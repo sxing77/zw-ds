@@ -104,15 +104,18 @@ export function SiteHeader({ chartPage = false, baziPage: _baziPage = false }: {
         <div className="flex items-center gap-2">
           <Link
             href="/account/reports"
-            className="hidden sm:inline-block text-xs text-[var(--zw-muted)] hover:text-[var(--zw-ink)] transition-colors whitespace-nowrap"
+            className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium text-[var(--zw-muted)] hover:text-[var(--zw-ink)] hover:bg-[var(--zw-soft)] transition-colors whitespace-nowrap"
           >
             我的报告
           </Link>
           <Link
             href="/login"
-            className="border border-[var(--zw-line)] px-2.5 py-1 text-xs text-[var(--zw-ink)] rounded-[2px] hover:border-[var(--zw-accent)] hover:text-[var(--zw-accent)] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--zw-button)] text-[var(--zw-button-ink)] px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
             title={accountEmail ? `已登录：${accountEmail}` : '登录或注册账号'}
           >
+            {accountEmail && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+            )}
             {accountEmail ? accountEmail.split('@')[0] : '登录'}
           </Link>
           <button
