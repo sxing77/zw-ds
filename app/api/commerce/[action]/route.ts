@@ -103,6 +103,8 @@ export async function POST(request: Request, { params }: Context) {
     const operations = action.startsWith('ops-');
     const user = await requireUser(operations);
     if (action === 'checkout') {
+      const checkoutRate = checkRateLimit('commerce-checkout', user.id, 8, 15 * 60_000);
+      if (!checkoutRate.allowed) throw new CommerceError(429, `下单请求过于频繁，请 ${checkoutRate.retryAfterSec} 秒后再试。`);
       if (!salesEnabled()) throw new CommerceError(503, '购买服务暂未开放。');
       if (!localTest() || process.env.COMMERCE_LOCAL_USE_MODEL === '1') {
         try { resolveProvider(); }

@@ -1,6 +1,7 @@
 import { currentUser, requireUser } from '@/lib/commerce/auth';
 import { commerceEnabled, commerceRequest, CommerceError, googleLoginEnabled, json, localTest, siteOrigin, uuid } from '@/lib/commerce/config';
 import { commerceDb } from '@/lib/commerce/db';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 import { BIRTH_NAME_LIMIT, LAST_BIRTH_YEAR, type BirthFormState, type BirthProfile } from '@/lib/ziwei/birth-form';
 import { PROVINCES } from '@/lib/ziwei/cities';
 import { formToSolarDate } from '@/lib/ziwei/share';
@@ -47,10 +48,14 @@ function parseForm(value: unknown): BirthFormState {
     clockMinute: String(Number(clockMinute)), unknownTime, province, city, longitude, gender };
 }
 
+const MAX_PROFILES_PER_USER = 30;
+
 async function changeProfile(request: Request, action: 'create' | 'update' | 'delete') {
   return commerceRequest(async () => {
     if (request.headers.get('origin') !== siteOrigin(request)) throw new CommerceError(403, '请求来源无效。');
     const user = await requireUser();
+    const rate = checkRateLimit('birth-profiles', user.id, 20, 10 * 60_000);
+    if (!rate.allowed) throw new CommerceError(429, `操作过于频繁，请 ${rate.retryAfterSec} 秒后再试。`);
     const raw = await request.text();
     if (raw.length > 4_000) throw new CommerceError(413, '提交的资料过长。');
     let data: { id?: unknown; form?: unknown; accountId?: unknown } | null;
@@ -63,6 +68,15 @@ async function changeProfile(request: Request, action: 'create' | 'update' | 'de
     if (action === 'delete') {
       await db.query('DELETE FROM birth_profiles WHERE user_id=$1 AND id=$2', [user.id, data.id]);
       return json({ id: data.id });
+    }
+    if (action === 'create') {
+      const { rows: [countRow] } = await db.query<{ cnt: string }>(
+        'SELECT count(*)::text AS cnt FROM birth_profiles WHERE user_id=$1 AND id<>$2',
+        [user.id, data.id],
+      );
+      if (Number(countRow?.cnt ?? 0) >= MAX_PROFILES_PER_USER) {
+        throw new CommerceError(400, `每个账号最多保存 ${MAX_PROFILES_PER_USER} 份出生资料，请先删除旧档案。`);
+      }
     }
     const form = parseForm(data.form);
     const params = [user.id, data.id, JSON.stringify(form)];

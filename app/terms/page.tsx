@@ -13,10 +13,10 @@ export default function TermsPage() {
       </header>
       <main style={{ maxWidth: 800, margin: '0 auto', padding: '60px 24px 80px', color: 'var(--tx-1)', lineHeight: 1.8 }}>
         <h1 style={{ fontSize: 28, fontWeight: 600, marginBottom: 8 }}>服务条款</h1>
-        <p style={{ fontSize: 12, color: 'var(--tx-3)', marginBottom: 32 }}>最后更新：2026年11月</p>
+        <p style={{ fontSize: 12, color: 'var(--tx-3)', marginBottom: 32 }}>最后更新：2026年12月</p>
 
-      <h2 style={{ fontSize: 18, marginTop: 32, marginBottom: 12 }}>1. 服务概述</h2>
-      <p>紫微命盘（以下简称"本平台"）基于倪海厦《天纪》紫微斗数体系提供命盘排盘与解读服务。本平台所有命理内容仅供参考，<strong>不构成任何医疗、投资、法律、心理咨询或人生重大决策建议</strong>。</p>
+      <h2 style={{ fontSize: 18, marginTop: 32, marginBottom: 12 }}>1. 服务概述与合规声明</h2>
+      <p>紫微命盘（以下简称"本平台"）提供基于中国传统紫微斗数典籍（含明刊《紫微斗数全书》与《天纪》口径）的线上排盘与传统文化研习参考服务。本平台面向 <strong>18 周岁以上成年用户</strong>，所有排盘与文字解读仅作传统文化探索、自我觉察与个人娱乐参考，<strong>不构成任何医疗诊断、投资理财、法律咨询、心理治疗或重大人生决策建议</strong>。</p>
 
       <h2 style={{ fontSize: 18, marginTop: 32, marginBottom: 12 }}>2. 用户行为规范</h2>
       <p>使用本平台即表示您同意：</p>
@@ -40,9 +40,10 @@ export default function TermsPage() {
       <h2 style={{ fontSize: 18, marginTop: 32, marginBottom: 12 }}>6. 法律适用与争议解决</h2>
       <p>本条款适用中华人民共和国法律。若发生争议，双方应友好协商；协商不成的，提交本平台运营主体所在地有管辖权的人民法院诉讼解决。</p>
 
-      <h2 style={{ fontSize: 18, marginTop: 32, marginBottom: 12 }}>7. 报告购买与售后</h2>
-      <p>个人命盘详批与双人合盘报告均按份购买，价格与内容以结账页为准。付款确认后，可在「我的报告」生成和永久回看正文。若生成失败，可以用同一笔订单重试。订单页提供查单协助与退款的联系方式。</p>
-      {process.env.COMMERCE_SUPPORT_EMAIL && <p>售后邮箱 <a href={'mailto:' + process.env.COMMERCE_SUPPORT_EMAIL}>{process.env.COMMERCE_SUPPORT_EMAIL}</a></p>}
+      <h2 style={{ fontSize: 18, marginTop: 32, marginBottom: 12 }}>7. 报告购买、交付与退款口径</h2>
+      <p>个人命盘详批全书与双人合盘报告均为按份计费的即时生成数字内容，具体价格与章节范围以结账页为准。付款确认后，您可在「我的报告」生成正文并永久回看，同时享有规定次数的实盘追问额度。</p>
+      <p><strong>售后与退款规则：</strong>若因系统或网络原因导致报告生成失败，可使用同一笔订单免费重试；若出现重复扣款或未成功交付报告的情况，核实后将为您全额原路退款。由于数字报告属定制即时生成内容，一经成功交付生成正文后，原则上不支持无理由退换，请下单前核对出生资料。</p>
+      {process.env.COMMERCE_SUPPORT_EMAIL && <p>售后与退款协助邮箱：<a href={'mailto:' + process.env.COMMERCE_SUPPORT_EMAIL}>{process.env.COMMERCE_SUPPORT_EMAIL}</a>（请附上订单号）。</p>}
 
       <h2 style={{ fontSize: 18, marginTop: 32, marginBottom: 12 }}>8. 开源与数据来源声明</h2>
       <p style={{ fontSize: 13, color: 'var(--tx-2)' }}>

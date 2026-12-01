@@ -163,11 +163,11 @@ function ziweiFacts(chart: ReturnType<typeof generateChart>) {
   };
 }
 
-async function callSingleText(system: string, userPrompt: string, timeoutMs = 45_000): Promise<string> {
+async function callSingleText(system: string, userPrompt: string, timeoutMs = 45_000, maxTokens = 900): Promise<string> {
   let text = '';
   for await (const chunk of streamChat(
     [{ role: 'system', content: system }, { role: 'user', content: userPrompt }],
-    { signal: AbortSignal.timeout(timeoutMs), requireCompletion: true, temperature: 0.4 },
+    { signal: AbortSignal.timeout(timeoutMs), requireCompletion: true, temperature: 0.4, maxTokens },
   )) {
     text += chunk;
     if (text.length > 6_000) throw new Error('Report section too long');

@@ -141,7 +141,7 @@ export function SiteFooter() {
       <div className={styles.footerInner}>
         <div>
           <strong>紫微命盘</strong>
-          <p>以《天纪》与明刊古籍为本的紫微斗数排盘与原典研习工具。</p>
+          <p>以传统典籍为本的紫微斗数在线排盘与原典研习工具 · 仅面向 18 周岁以上用户作文化娱乐参考，不构成医疗、投资或法律建议。</p>
         </div>
         <nav aria-label="站点信息">
           <Link href="/account/reports">我的报告</Link>

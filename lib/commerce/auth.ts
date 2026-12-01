@@ -90,7 +90,9 @@ async function createSession(userId: string) {
   await logout();
   const value = token();
   const maxAge = 30 * 24 * 60 * 60;
-  await commerceDb().query('INSERT INTO commerce_sessions VALUES ($1,$2,$3)',
+  const db = commerceDb();
+  await db.query('DELETE FROM commerce_sessions WHERE user_id = $1 AND expires_at <= now()', [userId]);
+  await db.query('INSERT INTO commerce_sessions VALUES ($1,$2,$3)',
     [digest(value).digest('hex'), userId, new Date(Date.now() + maxAge * 1_000)]);
   (await cookies()).set(sessionName(), value, { httpOnly: true, secure: !localTest(), sameSite: 'lax', path: '/', maxAge });
 }

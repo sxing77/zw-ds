@@ -106,7 +106,7 @@ export function resolveProvider(): ProviderConfig {
  */
 export async function* streamChat(
   messages: ChatMessage[],
-  options: { temperature?: number; signal?: AbortSignal; requireCompletion?: boolean } = {},
+  options: { temperature?: number; maxTokens?: number; signal?: AbortSignal; requireCompletion?: boolean } = {},
 ): AsyncGenerator<string> {
   const cfg = resolveProvider();
 
@@ -121,6 +121,7 @@ export async function* streamChat(
       messages,
       stream: true,
       temperature: options.temperature ?? 0.7,
+      ...(typeof options.maxTokens === 'number' && options.maxTokens > 0 ? { max_tokens: options.maxTokens } : {}),
     }),
     signal: options.signal,
   });

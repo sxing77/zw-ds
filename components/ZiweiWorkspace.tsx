@@ -362,7 +362,7 @@ function ZiweiMain({ initialMode = 'chart', sharedForm, purchaseEnabled = false,
       <section id="celebrity-stage" className={`${styles.bentoCard} p-5 md:p-7 scroll-mt-24`}>
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-4 border-b border-[var(--zw-line)]">
           <div>
-            <div className="text-xs font-semibold text-[var(--zw-accent)]">交互命盘实景 · 点选任意宫位查看三方四正</div>
+            <div className="text-xs font-semibold text-[var(--zw-accent)]">交互命盘实景 · 公开文献生辰教学示例（与本人无商业关联）</div>
             <h2 className="font-serif text-xl md:text-2xl font-extrabold text-[var(--zw-ink)] mt-1 flex flex-wrap items-baseline gap-2.5">
               {person.name}
               <span className="font-sans text-xs font-normal text-[var(--zw-muted)]">

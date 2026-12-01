@@ -88,15 +88,22 @@ export async function POST(req: NextRequest): Promise<Response> {
     return sseText('命盘详解暂未开放，你仍可查看命盘。');
   }
 
-  // 同源校验：防第三方网站直接套壳刷接口
+  // 同源校验：生产环境强制要求带合法 Origin 头，阻断无头脚本直接刷接口
   const origin = req.headers.get('origin');
-  if (origin && origin !== req.nextUrl.origin) {
+  if (isProd ? origin !== req.nextUrl.origin : Boolean(origin && origin !== req.nextUrl.origin)) {
     return Response.json({ error: '请求来源无效' }, { status: 403 });
   }
 
-  // 按 IP 限流（每 10 分钟最多 15 次），防止脚本刷爆模型账单
+  // 全站兜底 + 按 IP 限流（每 10 分钟最多 10 次），双重防止脚本刷爆模型账单
+  const globalRate = checkRateLimit('interpret-global', 'all', 60, 60_000);
+  if (!globalRate.allowed) {
+    return Response.json(
+      { error: '当前体验人数较多，请稍后再试。' },
+      { status: 429, headers: { 'Retry-After': String(globalRate.retryAfterSec) } },
+    );
+  }
   const ip = getClientIp(req);
-  const rate = checkRateLimit('interpret', ip, 15, 10 * 60_000);
+  const rate = checkRateLimit('interpret', ip, 10, 10 * 60_000);
   if (!rate.allowed) {
     return Response.json(
       { error: `请求过于频繁，请 ${rate.retryAfterSec} 秒后再试。` },
@@ -106,7 +113,11 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   let body: { chart?: unknown; messages?: unknown; topic?: unknown; preview?: unknown };
   try {
-    body = await req.json();
+    const raw = await req.text();
+    if (raw.length > 64_000) {
+      return Response.json({ error: '请求体过大' }, { status: 413 });
+    }
+    body = JSON.parse(raw);
   } catch {
     return badRequest('请求体不是合法 JSON');
   }
@@ -143,7 +154,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const payload: ChatMessage[] = [{ role: 'system', content: systemPrompt }, ...messages];
 
   return sseResponse(
-    streamChat(payload, { signal: req.signal }),
+    streamChat(payload, { signal: req.signal, maxTokens: isPreview ? 450 : 1600 }),
     friendlyError,
   );
 }
