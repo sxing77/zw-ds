@@ -76,7 +76,7 @@ export default function HomePage() {
                 <Link href="/library" className="font-semibold text-[var(--zw-ink)] hover:text-[var(--zw-accent)] border-b border-[var(--zw-line)] pb-0.5">
                   古籍原典全文检索
                 </Link>
-                <Link href="/heming" className="font-semibold text-[var(--zw-ink)] hover:text-[var(--zw-accent)] border-b border-[var(--zw-line)] pb-0.5">
+                <Link href="/chart?mode=compatibility" className="font-semibold text-[var(--zw-ink)] hover:text-[var(--zw-accent)] border-b border-[var(--zw-line)] pb-0.5">
                   双人合盘对照
                 </Link>
                 <Link href="/knowledge" className="font-semibold text-[var(--zw-ink)] hover:text-[var(--zw-accent)] border-b border-[var(--zw-line)] pb-0.5">

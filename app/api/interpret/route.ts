@@ -130,7 +130,11 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const rawTopic = typeof body.topic === 'string' ? body.topic : undefined;
   const topic = isPreview && rawTopic && rawTopic !== 'overview' ? 'overview' : rawTopic;
-  const base = await resolveBase(body.chart, topic, messages);
+  // 免费试读为 R2 查表设置 2.5s 快速上限，超时即降级纯引擎立刻开始流式输出，不让用户干等远端存储
+  const base = await Promise.race([
+    resolveBase(body.chart, topic, messages),
+    new Promise<null>(resolve => setTimeout(() => resolve(null), 2_500)),
+  ]);
 
   const previewRule = isPreview
     ? '\n\n【试读模式限制】本次仅作免费试读：严格只输出前两节（**【命格定性】**与**【主星解读】**，或点选宫位/四化时的前两节），每节 2–3 句话、总计不超过 220 字；绝对不要输出三方四正、当前大限、优势与注意或后续建议。'

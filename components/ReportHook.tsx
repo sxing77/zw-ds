@@ -184,7 +184,9 @@ export default function ReportHook({
 
               {checkoutNotice && !devUnlocked && (
                 <div className="border border-[var(--zw-line)] bg-[var(--zw-soft)] px-3 py-2.5 text-xs text-[var(--zw-muted)] leading-relaxed">
-                  单盘深度报告结账通道即将接入 Waffo 统一收银台。本地测试可直接点击下方「模拟付款成功（仅本地开发）」解锁完整功能。
+                  {isLocalDev
+                    ? '深度报告支付通道核验中，即将开放。本地测试可直接点击下方「模拟付款成功（仅本地开发）」解锁完整功能。'
+                    : '深度报告支付通道核验中，即将开放。'}
                 </div>
               )}
 

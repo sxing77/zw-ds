@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { commercePost } from '@/lib/commerce/client';
+import { clearAccountCache, commercePost } from '@/lib/commerce/client';
 
 interface AuthFormProps {
   enabled: boolean;
@@ -210,6 +210,7 @@ export default function AuthForm({
             {googleEnabled && (
               <a
                 href={'/api/commerce/google?return=' + encodeURIComponent(returnTo)}
+                onClick={() => clearAccountCache()}
                 className="inline-flex items-center justify-center border border-[var(--zw-line)] bg-transparent px-4 py-2 text-xs font-semibold text-[var(--zw-ink)] rounded-[2px] hover:border-[var(--zw-ink)] transition-colors"
               >
                 使用 Google 登录

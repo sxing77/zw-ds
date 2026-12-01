@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { watchAccountChanges } from '@/lib/commerce/client';
+import { fetchAccountEmail, readCachedAccountEmail, watchAccountChanges } from '@/lib/commerce/client';
 import SiteThemeToggle from './SiteThemeToggle';
 import { useChineseScript } from './ScriptProvider';
 import styles from './ZiweiSite.module.css';
 
 const NAV_ITEMS: readonly { href: string; match: readonly string[]; label: string; mode?: 'chart' | 'compatibility' }[] = [
   { href: '/#paipan', match: ['/', '/chart'], label: '紫微排盘', mode: 'chart' },
-  { href: '/heming', match: ['/heming'], label: '双人合盘', mode: 'compatibility' },
+  { href: '/chart?mode=compatibility', match: ['/heming'], label: '双人合盘', mode: 'compatibility' },
   { href: '/library', match: ['/library'], label: '古籍原典' },
   { href: '/knowledge', match: ['/knowledge'], label: '星曜录' },
 ];
@@ -75,16 +75,16 @@ export function SiteHeader({ chartPage = false, baziPage: _baziPage = false }: {
 
   useEffect(() => {
     let active = true;
-    const loadMe = () => {
-      fetch('/api/commerce/me', { cache: 'no-store' })
-        .then(res => (res.ok ? res.json() : null))
-        .then(data => {
-          if (active) setAccountEmail(typeof data?.user?.email === 'string' ? data.user.email : null);
-        })
-        .catch(() => {});
+    const cached = readCachedAccountEmail();
+    if (cached) setAccountEmail(cached);
+
+    const loadMe = (force = false) => {
+      void fetchAccountEmail(force).then(email => {
+        if (active) setAccountEmail(email);
+      });
     };
-    loadMe();
-    const stopWatching = watchAccountChanges(() => loadMe());
+    loadMe(false);
+    const stopWatching = watchAccountChanges(() => loadMe(true));
     return () => {
       active = false;
       stopWatching();

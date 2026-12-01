@@ -207,7 +207,7 @@ function ZiweiMain({ initialMode = 'chart', sharedForm, purchaseEnabled = false 
               {showBirthForm ? '正在录入生辰' : '排我的盘'}
             </button>
             <div className={styles.homeSubLinks}>
-              <Link href="/heming" className={styles.textLink}>
+              <Link href="/chart?mode=compatibility" className={styles.textLink}>
                 双人合盘
               </Link>
               {showBirthForm && (

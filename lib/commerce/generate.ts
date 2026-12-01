@@ -4,8 +4,11 @@ import { streamChat } from '@/lib/ai/provider';
 import { chartKey, lookupChart, type DatasetDimension } from '@/lib/ai/dataset';
 import { buildHemingDatasetContext } from '@/lib/ai/heming-dataset';
 import { generateChart } from '@/lib/ziwei/algorithm';
-import { BRANCHES } from '@/lib/ziwei/constants';
+import { BRANCHES, STEMS } from '@/lib/ziwei/constants';
 import { compareHeming } from '@/lib/ziwei/heming';
+import { getDaXianSiHua, getLiuNianSiHua, getYearBranchIndex, getYearStemIndex } from '@/lib/ziwei/sihua';
+import { CHILDHOOD_DAXIAN_INDEX, getDaXianIndexForYear, isChildhoodYear } from '@/lib/ziwei/yunxian-context';
+import type { SiHua, ZiweiChart } from '@/lib/ziwei/types';
 import { CommerceError } from './config';
 import { commerceDb } from './db';
 import { type Order } from './orders';
@@ -58,16 +61,92 @@ async function buildZiweiDatasetContext(chart: ReturnType<typeof generateChart>)
   }
 }
 
-function ziweiFacts(chart: ReturnType<typeof generateChart>) {
+function mapSiHuaToPalaces(chart: ZiweiChart, transforms: Record<SiHua, string>) {
+  return (['禄', '权', '科', '忌'] as const).map(kind => {
+    const star = transforms[kind];
+    const palace = chart.palaces.find(p => p.stars.some(s => s.name === star));
+    return {
+      siHua: `化${kind}`,
+      star,
+      palace: palace ? `${palace.name}(${BRANCHES[palace.branch]})` : '本盘未见',
+    };
+  });
+}
+
+function palaceBriefAtBranch(chart: ZiweiChart, branch: number) {
+  const palace = chart.palaces.find(p => p.branch === branch);
+  if (!palace) return null;
+  const majors = palace.stars.filter(s => s.type === 'major').map(s => `${s.name}${s.siHua ? '化' + s.siHua : ''}`);
   return {
+    natalPalace: palace.name,
+    branch: BRANCHES[palace.branch],
+    mainStars: majors.length ? majors : undefined,
+    borrowedStars: !majors.length && palace.borrowedStars?.length ? palace.borrowedStars : undefined,
+    borrowedFrom: !majors.length ? palace.borrowedFromName : undefined,
+  };
+}
+
+function buildLiuNianYearFact(chart: ZiweiChart, year: number) {
+  const stemIndex = getYearStemIndex(year);
+  const branchIndex = getYearBranchIndex(year);
+  const nominalAge = year - chart.lunarInfo.lunarYear + 1;
+  const dxIndex = getDaXianIndexForYear(chart, year);
+  const dx = dxIndex >= 0 ? chart.daXians[dxIndex] : null;
+  const lnSiHua = getLiuNianSiHua(year);
+  const offset = (step: number) => ((branchIndex - step) % 12 + 12) % 12;
+
+  return {
+    year,
+    ganZhi: `${STEMS[stemIndex]}${BRANCHES[branchIndex]}年`,
+    nominalAge,
+    daXian: dx ? `${dx.startAge}-${dx.endAge}岁·${dx.palaceName}(${dx.stemName}干)` : isChildhoodYear(chart, year) ? '童限' : '大限范围外',
+    liuMing: palaceBriefAtBranch(chart, branchIndex),
+    liuFuQi: palaceBriefAtBranch(chart, offset(2)),
+    liuCaiBo: palaceBriefAtBranch(chart, offset(4)),
+    liuGuanLu: palaceBriefAtBranch(chart, offset(8)),
+    siHua: mapSiHuaToPalaces(chart, lnSiHua.transforms),
+  };
+}
+
+function ziweiFacts(chart: ReturnType<typeof generateChart>) {
+  const currentYear = new Date().getFullYear();
+  const currentNominalAge = currentYear - chart.lunarInfo.lunarYear + 1;
+  const currentDxIndex = getDaXianIndexForYear(chart, currentYear);
+  const currentDx = currentDxIndex >= 0 ? chart.daXians[currentDxIndex] : null;
+  const currentDxSiHua = currentDxIndex >= 0
+    ? getDaXianSiHua(chart, currentDxIndex, currentYear)
+    : isChildhoodYear(chart, currentYear)
+      ? getDaXianSiHua(chart, CHILDHOOD_DAXIAN_INDEX, currentYear)
+      : null;
+
+  return {
+    birthSolar: `${chart.birthInfo.year}-${chart.birthInfo.month}-${chart.birthInfo.day}`,
+    birthLunarYear: chart.lunarInfo.lunarYear,
+    gender: chart.birthInfo.gender === 'female' ? '女' : '男',
+    currentYear,
+    currentNominalAge,
     wuxingJu: chart.wuxingJuName,
     mingGong: BRANCHES[chart.mingGongBranch],
     shenGong: BRANCHES[chart.shenGongBranch],
-    daYun: chart.daXians.slice(0, 6).map(d => ({
+    currentDaXian: currentDx
+      ? {
+          range: `${currentDx.startAge}-${currentDx.endAge}岁`,
+          palace: currentDx.palaceName,
+          stem: currentDx.stemName,
+          siHua: currentDxSiHua ? mapSiHuaToPalaces(chart, currentDxSiHua.transforms) : [],
+        }
+      : {
+          range: isChildhoodYear(chart, currentYear) ? '童限' : '未落入标准大限',
+          palace: '命宫',
+          stem: currentDxSiHua?.stemName ?? '',
+          siHua: currentDxSiHua ? mapSiHuaToPalaces(chart, currentDxSiHua.transforms) : [],
+        },
+    daYun: chart.daXians.slice(0, 8).map(d => ({
       range: `${d.startAge}-${d.endAge}岁`,
       palace: d.palaceName,
       stem: d.stemName,
     })),
+    liuNianNext3Years: [currentYear, currentYear + 1, currentYear + 2].map(y => buildLiuNianYearFact(chart, y)),
     palaces: chart.palaces.map(palace => ({
       palace: palace.name,
       branch: BRANCHES[palace.branch],
@@ -84,6 +163,18 @@ function ziweiFacts(chart: ReturnType<typeof generateChart>) {
   };
 }
 
+async function callSingleText(system: string, userPrompt: string, timeoutMs = 45_000): Promise<string> {
+  let text = '';
+  for await (const chunk of streamChat(
+    [{ role: 'system', content: system }, { role: 'user', content: userPrompt }],
+    { signal: AbortSignal.timeout(timeoutMs), requireCompletion: true, temperature: 0.4 },
+  )) {
+    text += chunk;
+    if (text.length > 6_000) throw new Error('Report section too long');
+  }
+  return text.trim();
+}
+
 async function generateZiweiReport(order: Order, question?: string) {
   const chart = generateChart(order.birth_a);
   const facts = ziweiFacts(chart);
@@ -91,7 +182,7 @@ async function generateZiweiReport(order: Order, question?: string) {
 
   if (order.provider === 'local' && process.env.COMMERCE_LOCAL_USE_MODEL !== '1') {
     if (question) {
-      return `本地测试答复（${chart.wuxingJuName}，命宫在${BRANCHES[chart.mingGongBranch]}）：可结合当前大限与三方四正星曜落宫，优先聚焦官禄与财帛宫四化引动的年份推进核心决策。`;
+      return `本地测试答复（${chart.wuxingJuName}，命宫在${BRANCHES[chart.mingGongBranch]}，${facts.currentYear}年虚岁${facts.currentNominalAge}岁）：可结合当前大限与近三年流年四化落宫，优先聚焦官禄与财帛宫引动之年推进核心决策。`;
     }
     const mingPalace = chart.palaces.find(p => p.isMingGong);
     const caiPalace = chart.palaces.find(p => p.name.includes('财帛'));
@@ -104,41 +195,44 @@ async function generateZiweiReport(order: Order, question?: string) {
       `本命${chart.wuxingJuName}，命宫落${BRANCHES[chart.mingGongBranch]}位（${starList(mingPalace)}），身宫在${BRANCHES[chart.shenGongBranch]}位。先天格局以命身联动为轴，宜顺应主星本性发挥所长。`,
       `官禄宫见${starList(guanPalace)}，财帛宫见${starList(caiPalace)}。事业与求财宜先看主星落陷旺度与四化流向，稳步积累胜过盲目跨界。`,
       `夫妻宫见${starList(fuqiPalace)}。亲密关系与日常相处需兼顾对宫与三方照会，沟通宜先明确彼此底线与节奏。`,
-      `当前大限依次行经${facts.daYun.slice(0, 3).map(d => `${d.range}${d.palace}`).join('、')}。建议在大限转折与流年四化交叠之年提前做好规划与风险留白。`,
+      `当前为${facts.currentYear}年（虚岁${facts.currentNominalAge}岁，行${facts.currentDaXian.range}${facts.currentDaXian.palace}大限）。近三年依次逢${facts.liuNianNext3Years.map(y => `${y.year}${y.ganZhi}`).join('、')}，建议在流年四化交叠财官之年顺势推进。`,
     ];
     return chapters.map((title, index) => ({ title, body: bodies[index] }) satisfies ReportChapter);
   }
 
   const datasetContext = await buildZiweiDatasetContext(chart);
   const system = [
-    '你撰写简体中文紫微斗数个人命盘详批报告。严格依据引擎提供的本命盘面与大限事实解释传统象义，不自行重排命盘或编造未提供的星曜。',
+    '你撰写简体中文紫微斗数个人命盘详批报告。严格依据引擎提供的本命盘面、当前虚岁、当前大限（含大限四化落宫）与近三年流年事实（含流年命宫、流年财帛/官禄/夫妻叠宫及流年四化落宫）解释传统象义，不自行重排命盘或编造未提供的星曜。',
     '结合倪海厦《天纪》与《紫微斗数全集》传统论断口径，区分本宫主星与空宫借星，把盘面事实与推演建议分开。',
-    '不打评分、不制造焦虑、不预测寿命或绝对吉凶，依据不足时坦诚说明。',
+    '注意：引擎已精确给出命主当前虚岁、当前所处大限及近三年流年盘面，论及大限与近三年流年（如流年财运、事业、感情）时请直接依据提供的数据逐年展开，切勿猜测年龄段或声称缺少流年盘面。',
+    '不打评分、不制造焦虑、不预测寿命或绝对吉凶。分段书写，可使用 **加粗** 突出小节重点，不要输出 # 标题、代码块或表格。',
     '用户追问时，已生成的报告只提供上下文；报告与盘面冲突时，以本次引擎事实为准。',
-    '本命盘面与大限事实：',
+    '本命盘面、当前大限与近三年流年事实：',
     JSON.stringify(facts),
     datasetContext,
   ].filter(Boolean).join('\n\n');
 
-  const prompt = question
-    ? '基于已生成的报告和命盘，200 至 450 字回答本次追问。报告：\n' + JSON.stringify(order.report) + '\n追问：\n' + question
-    : '依顺序写四章，每章 200 至 450 字。第一章定调命身格局与主星特质；第二章析官禄、财帛、迁移三宫事业与求财路径；' +
-      '第三章析夫妻宫与六亲缘分及相处课题；第四章结合大限走势给出近年岁运进退提示。' +
-      '只输出一个 JSON 数组，恰好四个字符串，分别为以下各章正文：' + chapters.join('、');
-
-  let text = '';
-  for await (const chunk of streamChat(
-    [{ role: 'system', content: system }, { role: 'user', content: prompt }],
-    { signal: AbortSignal.timeout(75_000), requireCompletion: true, temperature: 0.4 },
-  )) {
-    text += chunk;
-    if (text.length > 18_000) throw new Error('Report response too long');
+  if (question) {
+    const answer = await callSingleText(
+      system,
+      '基于已生成的报告、当前大限与近三年流年盘面，220 至 450 字直接回答本次追问。报告摘要：\n' + JSON.stringify(order.report) + '\n用户追问：\n' + question,
+      45_000,
+    );
+    if (!answer) throw new Error('Empty followup answer');
+    return answer;
   }
-  if (question && text.trim()) return text.trim();
-  const parts: unknown = JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, ''));
-  if (!Array.isArray(parts) || parts.length !== chapters.length ||
-      !parts.every(part => typeof part === 'string' && part.trim().length >= 60)) throw new Error('Incomplete report');
-  return chapters.map((title, index) => ({ title, body: parts[index].trim() }) satisfies ReportChapter);
+
+  // 四章并行生成（共享同一 system 前缀命中模型前缀缓存），总耗时从 ~40s 压减至 ~10s
+  const chapterPrompts = [
+    `请撰写报告第一章《${chapters[0]}》（240 至 380 字）：定调本命五星局、命身主星特质与先天格局气象，直接输出正文，不要重复章节标题。`,
+    `请撰写报告第二章《${chapters[1]}》（240 至 380 字）：结合官禄、财帛、迁移三宫主星与生年四化，剖析事业发力点、求财路径与职场节奏，直接输出正文，不要重复章节标题。`,
+    `请撰写报告第三章《${chapters[2]}》（240 至 380 字）：结合夫妻宫、福德宫及对宫三方照会，剖析感情模式、相处课题与六亲缘分，直接输出正文，不要重复章节标题。`,
+    `请撰写报告第四章《${chapters[3]}》（280 至 420 字）：结合命主当前虚岁（${facts.currentNominalAge}岁）、当前大限（${facts.currentDaXian.range}${facts.currentDaXian.palace}）与引擎给出的近三年流年（${facts.liuNianNext3Years.map(y => `${y.year}${y.ganZhi}`).join('、')}）叠宫与流年四化，逐年给出关键进退与理财/事业节点提示，直接输出正文，不要重复章节标题。`,
+  ];
+
+  const bodies = await Promise.all(chapterPrompts.map(p => callSingleText(system, p, 45_000)));
+  if (bodies.some(body => body.length < 60)) throw new Error('Incomplete report');
+  return chapters.map((title, index) => ({ title, body: bodies[index] }) satisfies ReportChapter);
 }
 
 async function generateReport(order: Order, question?: string) {
@@ -172,27 +266,33 @@ async function generateReport(order: Order, question?: string) {
     '你撰写简体中文紫微斗数双人合盘报告。根据引擎提供的本命事实解释传统象义，不重排命盘或推断未提供的流年。',
     '区分甲看乙和乙看甲，区分本宫主星与借星。每个主要结论指出方向、对应的宫位或星曜，以及它能支持什么解读。',
     '把盘面事实和相处推断分开。依据不足时直接说明，不编造引文、不打匹配分、不预测分手、婚期或健康与财务结果。',
+    '分段书写，可使用 **加粗** 突出小节重点，不要输出 # 标题、代码块或表格。',
     '用户追问时，已生成的报告只提供上下文。报告与盘面冲突时，以本次引擎事实为准。',
     '引擎事实。aToB 是甲看乙，bToA 是乙看甲，宫位列表依次为甲、乙。',
     JSON.stringify(facts),
     datasetContext,
   ].filter(Boolean).join('\n\n');
-  const prompt = question
-    ? '基于已生成的报告和盘面，200 至 500 字回答本次追问。报告：\n' + JSON.stringify(order.report) + '\n追问：\n' + question
-    : '依顺序写四章，每章 200 至 500 字。第一章对照双方命宫与福德宫；第二章分别讲甲看乙、乙看甲的夫妻宫与命宫；' +
-      '第三章区分两向四化并写明落宫；第四章给出一项互补、一项可能的摩擦及一条可实践的沟通建议。' +
-      '只输出一个 JSON 数组，恰好四个字符串，分别为以下各章正文：' + reportChapters.join('、');
-  let text = '';
-  for await (const chunk of streamChat([{ role: 'system', content: system }, { role: 'user', content: prompt }],
-    { signal: AbortSignal.timeout(75_000), requireCompletion: true, temperature: 0.4 })) {
-    text += chunk;
-    if (text.length > 18_000) throw new Error('Report response too long');
+
+  if (question) {
+    const answer = await callSingleText(
+      system,
+      '基于已生成的报告和盘面，220 至 480 字直接回答本次追问。报告：\n' + JSON.stringify(order.report) + '\n追问：\n' + question,
+      45_000,
+    );
+    if (!answer) throw new Error('Empty followup answer');
+    return answer;
   }
-  if (question && text.trim()) return text.trim();
-  const parts: unknown = JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, ''));
-  if (!Array.isArray(parts) || parts.length !== reportChapters.length ||
-      !parts.every(part => typeof part === 'string' && part.trim().length >= 60)) throw new Error('Incomplete report');
-  return reportChapters.map((title, index) => ({ title, body: parts[index].trim() }) satisfies ReportChapter);
+
+  const compatPrompts = [
+    `请撰写报告第一章《${reportChapters[0]}》（240 至 400 字）：对照双方命宫与福德宫，剖析彼此基本性格底色与内在诉求异同，直接输出正文，不要重复章节标题。`,
+    `请撰写报告第二章《${reportChapters[1]}》（240 至 400 字）：分别讲甲看乙、乙看甲的夫妻宫与命宫对应关系（注明本宫主星与借星），直接输出正文，不要重复章节标题。`,
+    `请撰写报告第三章《${reportChapters[2]}》（240 至 400 字）：区分两向四化（甲干飞入乙盘、乙干飞入甲盘）并写明落宫与互动感受，直接输出正文，不要重复章节标题。`,
+    `请撰写报告第四章《${reportChapters[3]}》（240 至 400 字）：给出一项核心互补、一项潜在摩擦及一条可落地的日常沟通建议，直接输出正文，不要重复章节标题。`,
+  ];
+
+  const bodies = await Promise.all(compatPrompts.map(p => callSingleText(system, p, 45_000)));
+  if (bodies.some(body => body.length < 60)) throw new Error('Incomplete report');
+  return reportChapters.map((title, index) => ({ title, body: bodies[index] }) satisfies ReportChapter);
 }
 
 export async function deliverReport(order: Order, question?: string, requestId?: string) {

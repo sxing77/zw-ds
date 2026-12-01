@@ -88,13 +88,42 @@ function verifyPassword(password: string, stored: string): boolean {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+async function signInGoogle(subject: string, rawEmail: string) {
+  const email = rawEmail.trim().toLowerCase();
+  const db = commerceDb();
+  const bySubject = await db.query<User>('SELECT * FROM commerce_users WHERE subject = $1', [subject]);
+  if (bySubject.rows[0]) {
+    const user = bySubject.rows[0];
+    if (user.email !== email) {
+      await db.query('UPDATE commerce_users SET email = $1 WHERE id = $2', [email, user.id]);
+    }
+    await createSession(user.id);
+    return;
+  }
+  // Google 已验证邮箱若与既有邮箱密码账号一致，直接关联同一用户，避免订单与档案分裂
+  const byEmail = await db.query<User>('SELECT * FROM commerce_users WHERE LOWER(email) = $1 LIMIT 1', [email]);
+  if (byEmail.rows[0]) {
+    await createSession(byEmail.rows[0].id);
+    return;
+  }
+  await signIn(subject, email);
+}
+
 export async function registerWithEmail(rawEmail: unknown, rawPassword: unknown) {
   const email = normalizeEmail(rawEmail);
   const password = validatePassword(rawPassword);
   const subject = 'email:' + email;
   const db = commerceDb();
-  const existing = await db.query<User>('SELECT id FROM commerce_users WHERE subject=$1', [subject]);
-  if (existing.rows[0]) throw new CommerceError(409, '该邮箱已注册，请直接登录。');
+  const existing = await db.query<User>(
+    'SELECT id, subject, password_hash FROM commerce_users WHERE subject=$1 OR LOWER(email)=$2 LIMIT 1',
+    [subject, email],
+  );
+  if (existing.rows[0]) {
+    if (!existing.rows[0].password_hash && existing.rows[0].subject.startsWith('google:')) {
+      throw new CommerceError(409, '该邮箱已通过 Google 登录创建账号，请直接使用 Google 登录。');
+    }
+    throw new CommerceError(409, '该邮箱已注册，请直接登录。');
+  }
   const passwordHash = hashPassword(password);
   try {
     const { rows: [user] } = await db.query<User>(
@@ -118,9 +147,12 @@ export async function loginWithEmail(rawEmail: unknown, rawPassword: unknown) {
   }
   const subject = 'email:' + email;
   const { rows: [user] } = await commerceDb().query<User>(
-    'SELECT id, subject, email, password_hash FROM commerce_users WHERE subject=$1',
-    [subject],
+    'SELECT id, subject, email, password_hash FROM commerce_users WHERE subject=$1 OR LOWER(email)=$2 LIMIT 1',
+    [subject, email],
   );
+  if (user && !user.password_hash && user.subject.startsWith('google:')) {
+    throw new CommerceError(401, '该邮箱通过 Google 登录创建，请点击「使用 Google 登录」。');
+  }
   if (!user?.password_hash || !verifyPassword(rawPassword, user.password_hash)) {
     throw new CommerceError(401, '邮箱或密码不正确。');
   }
@@ -189,6 +221,6 @@ export async function finishGoogle(request: Request) {
   if (profile.email_verified !== true || typeof profile.sub !== 'string' || typeof profile.email !== 'string') {
     return Response.redirect(failed, 303);
   }
-  await signIn('google:' + profile.sub, profile.email);
+  await signInGoogle('google:' + profile.sub, profile.email);
   return Response.redirect(origin + returnPath, 303);
 }

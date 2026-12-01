@@ -75,12 +75,18 @@ interface PackedManifest {
 
 let rawManifestCache: { stamp: number; data: RawManifest } | null = null;
 let packedManifestCache: { stamp: number; data: PackedManifest } | null = null;
+let packedManifestInFlight: Promise<PackedManifest | null> | null = null;
 const rawOffsetsCache = new Map<number, Uint32Array>();
 const blockOffsetsCache = new Map<number, Uint32Array>();
+const blockOffsetsInFlight = new Map<number, Promise<Uint32Array | null>>();
+
+/** R2 manifest 缓存时长（静态 77 年语料包，缓存 1 小时避免反复冷查） */
+const R2_MANIFEST_TTL_MS = 60 * 60_000;
 
 /** 轻量级内存块缓存（最多缓存 64 个已解压块，命中 < 0.1ms） */
 const BLOCK_CACHE_LIMIT = 64;
 const blockLinesCache = new Map<string, string[]>();
+const blockLinesInFlight = new Map<string, Promise<string[] | null>>();
 
 function cacheBlockLines(cacheKey: string, lines: string[]) {
   if (blockLinesCache.has(cacheKey)) {
@@ -159,7 +165,7 @@ async function fetchR2Bytes(relativePath: string, range?: { start: number; endIn
       method: 'GET',
       headers: buildR2Headers(url, rangeHeader),
       cache: 'no-store',
-      signal: AbortSignal.timeout(8_000),
+      signal: AbortSignal.timeout(4_000),
     });
     if (!res.ok && res.status !== 206) return null;
     return Buffer.from(await res.arrayBuffer());
@@ -170,20 +176,25 @@ async function fetchR2Bytes(relativePath: string, range?: { start: number; endIn
 
 async function loadPackedManifest(): Promise<PackedManifest | null> {
   if (R2_BASE_URL) {
-    // R2 manifest 缓存 5 分钟
-    if (packedManifestCache && Date.now() - packedManifestCache.stamp < 5 * 60_000) {
+    if (packedManifestCache && Date.now() - packedManifestCache.stamp < R2_MANIFEST_TTL_MS) {
       return packedManifestCache.data;
     }
-    const buf = await fetchR2Bytes('manifest.json');
-    if (!buf) return null;
-    try {
-      const parsed = JSON.parse(buf.toString('utf8')) as PackedManifest;
-      if (parsed?.version !== 2 || parsed?.format !== 'brpack' || !parsed.years) return null;
-      packedManifestCache = { stamp: Date.now(), data: parsed };
-      return parsed;
-    } catch {
-      return null;
-    }
+    if (packedManifestInFlight) return packedManifestInFlight;
+    packedManifestInFlight = (async () => {
+      const buf = await fetchR2Bytes('manifest.json');
+      if (!buf) return null;
+      try {
+        const parsed = JSON.parse(buf.toString('utf8')) as PackedManifest;
+        if (parsed?.version !== 2 || parsed?.format !== 'brpack' || !parsed.years) return null;
+        packedManifestCache = { stamp: Date.now(), data: parsed };
+        return parsed;
+      } catch {
+        return null;
+      }
+    })().finally(() => {
+      packedManifestInFlight = null;
+    });
+    return packedManifestInFlight;
   }
 
   if (PACK_DIR) {
@@ -207,19 +218,29 @@ async function loadPackedManifest(): Promise<PackedManifest | null> {
 async function loadBlockOffsets(year: number): Promise<Uint32Array | null> {
   const cached = blockOffsetsCache.get(year);
   if (cached) return cached;
-  try {
-    const buf = R2_BASE_URL
-      ? await fetchR2Bytes(`year-${year}.blocks.bin`)
-      : PACK_DIR
-        ? await readFile(path.join(PACK_DIR, `year-${year}.blocks.bin`))
-        : null;
-    if (!buf || buf.byteLength < 8 || buf.byteLength % 4 !== 0) return null;
-    const arr = new Uint32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
-    blockOffsetsCache.set(year, arr);
-    return arr;
-  } catch {
-    return null;
-  }
+  const inflight = blockOffsetsInFlight.get(year);
+  if (inflight) return inflight;
+
+  const task = (async () => {
+    try {
+      const buf = R2_BASE_URL
+        ? await fetchR2Bytes(`year-${year}.blocks.bin`)
+        : PACK_DIR
+          ? await readFile(path.join(PACK_DIR, `year-${year}.blocks.bin`))
+          : null;
+      if (!buf || buf.byteLength < 8 || buf.byteLength % 4 !== 0) return null;
+      const arr = new Uint32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+      blockOffsetsCache.set(year, arr);
+      return arr;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    blockOffsetsInFlight.delete(year);
+  });
+
+  blockOffsetsInFlight.set(year, task);
+  return task;
 }
 
 async function loadRawManifest(): Promise<RawManifest | null> {
@@ -282,22 +303,11 @@ export async function datasetStatus(): Promise<DatasetState> {
   return { enabled: true, mode: 'local-raw', dataDir: DATA_DIR, indexDir: INDEX_DIR, years };
 }
 
-async function lookupFromPack(k: string, year: number, row: number): Promise<DatasetRecord | null> {
-  const manifest = await loadPackedManifest();
-  if (!manifest) return null;
-  const meta = manifest.years[String(year)];
-  if (!meta || row < 0 || row >= meta.rows) return null;
+async function fetchAndDecompressBlock(year: number, start: number, end: number, cacheKey: string): Promise<string[] | null> {
+  const inflight = blockLinesInFlight.get(cacheKey);
+  if (inflight) return inflight;
 
-  const blockIndex = Math.floor(row / manifest.blockSize);
-  const lineInBlock = row % manifest.blockSize;
-  const cacheKey = `${year}:${blockIndex}`;
-
-  let lines = blockLinesCache.get(cacheKey);
-  if (!lines) {
-    const offsets = await loadBlockOffsets(year);
-    if (!offsets || blockIndex + 1 >= offsets.length) return null;
-    const start = offsets[blockIndex];
-    const end = offsets[blockIndex + 1];
+  const task = (async () => {
     const len = end - start;
     if (len <= 0) return null;
 
@@ -321,11 +331,37 @@ async function lookupFromPack(k: string, year: number, row: number): Promise<Dat
 
     try {
       const text = brotliDecompressSync(compressed).toString('utf8');
-      lines = text.split('\n');
+      const lines = text.split('\n');
       cacheBlockLines(cacheKey, lines);
+      return lines;
     } catch {
       return null;
     }
+  })().finally(() => {
+    blockLinesInFlight.delete(cacheKey);
+  });
+
+  blockLinesInFlight.set(cacheKey, task);
+  return task;
+}
+
+async function lookupFromPack(k: string, year: number, row: number): Promise<DatasetRecord | null> {
+  // 冷启动时并行拉取 manifest.json 与 year-YYYY.blocks.bin，将 3 次串行 RTT 压减为 2 次
+  const [manifest, offsets] = await Promise.all([loadPackedManifest(), loadBlockOffsets(year)]);
+  if (!manifest) return null;
+  const meta = manifest.years[String(year)];
+  if (!meta || row < 0 || row >= meta.rows) return null;
+
+  const blockIndex = Math.floor(row / manifest.blockSize);
+  const lineInBlock = row % manifest.blockSize;
+  const cacheKey = `${year}:${blockIndex}`;
+
+  let lines = blockLinesCache.get(cacheKey);
+  if (!lines) {
+    if (!offsets || blockIndex + 1 >= offsets.length) return null;
+    const loaded = await fetchAndDecompressBlock(year, offsets[blockIndex], offsets[blockIndex + 1], cacheKey);
+    if (!loaded) return null;
+    lines = loaded;
   }
 
   const line = lines[lineInBlock]?.replace(/\r$/, '');
