@@ -13,6 +13,12 @@ export type { BirthFormState } from '@/lib/ziwei/birth-form';
 const lunarMonthNames = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'];
 const chineseDigits = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
+type RegionScope = 'china' | 'overseas';
+const isOverseasProvince = (name: string) => name.startsWith('海外');
+const CHINA_PROVINCES = PROVINCES.filter(p => !isOverseasProvince(p.name));
+const OVERSEAS_REGIONS = PROVINCES.filter(p => isOverseasProvince(p.name));
+const stripOverseasPrefix = (name: string) => name.replace(/^海外\s*·\s*/, '');
+
 function lunarDayName(day: number): string {
   if (day === 20) return '二十';
   if (day === 30) return '三十';
@@ -52,6 +58,9 @@ export default function BirthForm({ onSubmit, loading, initialData, onFormSave, 
   const formElement = useRef<HTMLFormElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState(() => initialForm(initialData));
+  const [regionScope, setRegionScope] = useState<RegionScope>(() =>
+    isOverseasProvince(initialData?.province ?? '') ? 'overseas' : 'china',
+  );
 
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -62,6 +71,8 @@ export default function BirthForm({ onSubmit, loading, initialData, onFormSave, 
     onFormSave?.({ ...form });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form]);
+
+  const regionOptions = regionScope === 'overseas' ? OVERSEAS_REGIONS : CHINA_PROVINCES;
 
   const cityList = useMemo(() => {
     const prov = PROVINCES.find(p => p.name === form.province);
@@ -110,6 +121,7 @@ export default function BirthForm({ onSubmit, loading, initialData, onFormSave, 
 
   const applyProfile = useCallback((profile: BirthFormState) => {
     setForm(profile);
+    setRegionScope(isOverseasProvince(profile.province) ? 'overseas' : 'china');
     setTouched({});
     setSubmitAttempted(false);
     setCalendarError('');
@@ -148,6 +160,22 @@ export default function BirthForm({ onSubmit, loading, initialData, onFormSave, 
     setForm(next);
     setTouched(current => ({ ...current, [key]: true }));
   }
+
+  const switchRegionScope = (next: RegionScope) => {
+    if (next === regionScope) return;
+    setRegionScope(next);
+    const belongsToNext =
+      !form.province || (next === 'overseas' ? isOverseasProvince(form.province) : !isOverseasProvince(form.province));
+    if (!belongsToNext) {
+      setForm({
+        ...form,
+        province: '',
+        city: '',
+        longitude: 120,
+        utcOffsetMinutes: undefined,
+      });
+    }
+  };
 
   const handleProvince = (prov: string) => {
     const provData = PROVINCES.find(p => p.name === prov);
@@ -307,13 +335,34 @@ export default function BirthForm({ onSubmit, loading, initialData, onFormSave, 
 
       <fieldset className={styles.fieldset}>
         <legend>出生地点 <small>选填 · 用于时辰校正</small></legend>
+        <div className={styles.calendar} role="group" aria-label="出生地点区域">
+          <button type="button" aria-pressed={regionScope === 'china'} onClick={() => switchRegionScope('china')}>
+            中国地区
+          </button>
+          <button type="button" aria-pressed={regionScope === 'overseas'} onClick={() => switchRegionScope('overseas')}>
+            海外地区
+          </button>
+        </div>
         <div className={styles.pair}>
-          <select aria-label="出生省份" value={form.province} onChange={e => handleProvince(e.target.value)}>
-            <option value="">省份 / 直辖市</option>
-            {PROVINCES.map(province => <option key={province.name} value={province.name}>{province.name}</option>)}
+          <select
+            aria-label={regionScope === 'overseas' ? '海外区域' : '出生省份'}
+            value={form.province}
+            onChange={e => handleProvince(e.target.value)}
+          >
+            <option value="">{regionScope === 'overseas' ? '选择海外区域' : '省份 / 直辖市'}</option>
+            {regionOptions.map(option => (
+              <option key={option.name} value={option.name}>
+                {regionScope === 'overseas' ? stripOverseasPrefix(option.name) : option.name}
+              </option>
+            ))}
           </select>
-          <select aria-label="出生城市" value={form.city} onChange={e => handleCity(e.target.value)} disabled={!form.province}>
-            <option value="">城市</option>
+          <select
+            aria-label={regionScope === 'overseas' ? '海外城市' : '出生城市'}
+            value={form.city}
+            onChange={e => handleCity(e.target.value)}
+            disabled={!form.province}
+          >
+            <option value="">{regionScope === 'overseas' ? '选择城市' : '城市 / 区县'}</option>
             {cityList.map(city => <option key={city.name} value={city.name}>{city.name}</option>)}
           </select>
         </div>
