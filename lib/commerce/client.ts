@@ -9,26 +9,42 @@ const accountChannel = 'ziwei:account';
 const accountCacheKey = 'ziwei:account:me';
 const ACCOUNT_CACHE_TTL_MS = 60_000;
 
-type AccountCacheEntry = { email: string | null; checkedAt: number };
+export type AccountSummary = { email: string; displayName: string } | null;
+type AccountCacheEntry = { account: AccountSummary; checkedAt: number };
 let memoryAccountCache: AccountCacheEntry | null = null;
-let accountMeInFlight: Promise<string | null> | null = null;
+let accountMeInFlight: Promise<AccountSummary> | null = null;
 
-export function readCachedAccountEmail(): string | null {
-  if (memoryAccountCache) return memoryAccountCache.email;
+export function readCachedAccount(): AccountSummary {
+  if (memoryAccountCache) return memoryAccountCache.account;
   try {
     const raw = sessionStorage.getItem(accountCacheKey);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<AccountCacheEntry>;
-    if (typeof parsed.checkedAt === 'number' && (typeof parsed.email === 'string' || parsed.email === null)) {
-      memoryAccountCache = { email: parsed.email, checkedAt: parsed.checkedAt };
-      return parsed.email;
+    const parsed = JSON.parse(raw) as Partial<AccountCacheEntry & { email?: string | null }>;
+    if (typeof parsed.checkedAt === 'number') {
+      if (parsed.account && typeof parsed.account.email === 'string') {
+        const account = {
+          email: parsed.account.email,
+          displayName: parsed.account.displayName || parsed.account.email.split('@')[0],
+        };
+        memoryAccountCache = { account, checkedAt: parsed.checkedAt };
+        return account;
+      }
+      if (typeof parsed.email === 'string') {
+        const account = { email: parsed.email, displayName: parsed.email.split('@')[0] };
+        memoryAccountCache = { account, checkedAt: parsed.checkedAt };
+        return account;
+      }
     }
   } catch { /* Storage can be disabled. */ }
   return null;
 }
 
-function writeAccountCache(email: string | null) {
-  const entry: AccountCacheEntry = { email, checkedAt: Date.now() };
+export function readCachedAccountEmail(): string | null {
+  return readCachedAccount()?.email ?? null;
+}
+
+function writeAccountCache(account: AccountSummary) {
+  const entry: AccountCacheEntry = { account, checkedAt: Date.now() };
   memoryAccountCache = entry;
   try {
     sessionStorage.setItem(accountCacheKey, JSON.stringify(entry));
@@ -42,12 +58,10 @@ export function clearAccountCache() {
   } catch { /* Storage can be disabled. */ }
 }
 
-/** 获取当前登录邮箱（带 60 秒本地缓存与并发去重，切换页面 0ms 瞬时显示，不反复等远端数据库） */
-export async function fetchAccountEmail(force = false): Promise<string | null> {
-  // 仅当本次页面会话的内存缓存处于有效期内才跳过网络请求；
-  // 整页跳转（例如 Google OAuth 回调返回）时 memoryAccountCache 为空，会立即校验一次最新会话。
+/** 获取当前登录账号摘要（带 60 秒内存缓存与并发去重，切换页面 0ms 瞬时显示） */
+export async function fetchAccount(force = false): Promise<AccountSummary> {
   if (!force && memoryAccountCache && Date.now() - memoryAccountCache.checkedAt < ACCOUNT_CACHE_TTL_MS) {
-    return memoryAccountCache.email;
+    return memoryAccountCache.account;
   }
   if (accountMeInFlight && !force) return accountMeInFlight;
 
@@ -55,16 +69,27 @@ export async function fetchAccountEmail(force = false): Promise<string | null> {
     .then(res => (res.ok ? res.json() : null))
     .then(data => {
       const email = typeof data?.user?.email === 'string' ? data.user.email : null;
-      writeAccountCache(email);
-      return email;
+      const displayName =
+        typeof data?.user?.displayName === 'string' && data.user.displayName.trim()
+          ? data.user.displayName.trim()
+          : email
+            ? email.split('@')[0]
+            : null;
+      const account: AccountSummary = email && displayName ? { email, displayName } : null;
+      writeAccountCache(account);
+      return account;
     })
-    .catch(() => readCachedAccountEmail())
+    .catch(() => readCachedAccount())
     .finally(() => {
       if (accountMeInFlight === task) accountMeInFlight = null;
     });
 
   accountMeInFlight = task;
   return task;
+}
+
+export async function fetchAccountEmail(force = false): Promise<string | null> {
+  return (await fetchAccount(force))?.email ?? null;
 }
 
 export function clearCheckoutDraft() {
@@ -113,8 +138,15 @@ export async function commercePost<T>(action: string, body: object = {}): Promis
     clearZiweiCheckoutDraft();
     writeAccountCache(null);
   } else if (action === 'login' || action === 'register') {
-    if (typeof data?.email === 'string') writeAccountCache(data.email);
-    else clearAccountCache();
+    if (typeof data?.email === 'string') {
+      const displayName =
+        typeof data?.displayName === 'string' && data.displayName.trim()
+          ? data.displayName.trim()
+          : data.email.split('@')[0];
+      writeAccountCache({ email: data.email, displayName });
+    } else {
+      clearAccountCache();
+    }
   } else if (action === 'local-login') {
     clearAccountCache();
   }

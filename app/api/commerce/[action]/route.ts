@@ -1,6 +1,6 @@
 import { commerceEnabled, commerceRequest, CommerceError, googleLoginEnabled, json, localTest, reportPath, salesEnabled, siteOrigin, uuid } from '@/lib/commerce/config';
 import { resolveProvider } from '@/lib/ai/provider';
-import { currentUser, finishGoogle, isOperator, loginWithEmail, logout, registerWithEmail, requireUser, signInLocal, startGoogle } from '@/lib/commerce/auth';
+import { currentUser, finishGoogle, isOperator, loginWithEmail, logout, normalizeLoginIdentifier, registerWithEmail, requireUser, signInLocal, startGoogle, userDisplayName } from '@/lib/commerce/auth';
 import { createOrder, findOrder, markPaid, orderInfo, type Order } from '@/lib/commerce/orders';
 import { reconcileOrder, refundOrder, stripeWebhook } from '@/lib/commerce/stripe';
 import { reconcileWaffo, refundWaffo, waffoCheckoutUrl, waffoWebhook } from '@/lib/commerce/waffo';
@@ -30,7 +30,14 @@ export async function GET(request: Request, { params }: Context) {
       const user = await currentUser();
       return json({
         enabled: true,
-        user: user ? { email: user.email, isOperator: isOperator(user) } : null,
+        user: user
+          ? {
+              email: user.email,
+              username: user.username ?? null,
+              displayName: userDisplayName(user),
+              isOperator: isOperator(user),
+            }
+          : null,
         googleEnabled: googleLoginEnabled(),
         localTest: localTest(),
       });
@@ -69,14 +76,20 @@ export async function POST(request: Request, { params }: Context) {
     if (action === 'register') {
       const rate = checkRateLimit('auth-register', getClientIp(request), 5, 15 * 60_000);
       if (!rate.allowed) throw new CommerceError(429, `注册请求过于频繁，请 ${rate.retryAfterSec} 秒后再试。`);
-      const result = await registerWithEmail(body.email, body.password);
-      return json({ ok: true, email: result.email });
+      const result = await registerWithEmail(body.email, body.password, body.username);
+      return json({ ok: true, email: result.email, username: result.username, displayName: result.displayName });
     }
     if (action === 'login') {
-      const rate = checkRateLimit('auth-login', getClientIp(request), 12, 15 * 60_000);
-      if (!rate.allowed) throw new CommerceError(429, `登录尝试过于频繁，请 ${rate.retryAfterSec} 秒后再试。`);
-      const result = await loginWithEmail(body.email, body.password);
-      return json({ ok: true, email: result.email });
+      const ip = getClientIp(request);
+      const ipRate = checkRateLimit('auth-login-ip', ip, 12, 15 * 60_000);
+      if (!ipRate.allowed) throw new CommerceError(429, `登录尝试过于频繁，请 ${ipRate.retryAfterSec} 秒后再试。`);
+      const identifier = normalizeLoginIdentifier(body.identifier ?? body.email);
+      if (identifier) {
+        const acctRate = checkRateLimit('auth-login-acct', identifier, 10, 15 * 60_000);
+        if (!acctRate.allowed) throw new CommerceError(429, `该账号登录尝试过多，请 ${acctRate.retryAfterSec} 秒后再试。`);
+      }
+      const result = await loginWithEmail(body.identifier ?? body.email, body.password);
+      return json({ ok: true, email: result.email, username: result.username, displayName: result.displayName });
     }
     if (action === 'local-login') {
       await signInLocal(body.account);

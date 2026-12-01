@@ -4,11 +4,56 @@ import { cookies } from 'next/headers';
 import { CommerceError, localTest, siteOrigin } from './config';
 import { commerceDb } from './db';
 
-type User = { id: string; email: string; subject: string; password_hash?: string | null };
+export type User = {
+  id: string;
+  email: string;
+  username?: string | null;
+  subject: string;
+  password_hash?: string | null;
+};
+
 const sessionName = () => localTest() ? 'ziwei-local-sid' : '__Host-ziwei-sid';
 const oauthName = '__Host-ziwei-oauth';
 const digest = (value: string) => createHash('sha256').update(value);
 const token = () => randomBytes(32).toString('base64url');
+
+/** 常见一次性/临时垃圾邮箱域名黑名单（避免白名单误杀企业/海外邮箱） */
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  '10minutemail.com', '10minutemail.net', '20minutemail.com', '33mail.com',
+  'bccto.me', 'chacuo.net', 'dispostable.com', 'dropmail.me', 'emailondeck.com',
+  'fakeinbox.com', 'getairmail.com', 'getnada.com', 'guerrillamail.biz',
+  'guerrillamail.com', 'guerrillamail.de', 'guerrillamail.net', 'guerrillamail.org',
+  'guerrillamailblock.com', 'harakirimail.com', 'inboxbear.com', 'jetable.org',
+  'linshiyouxiang.net', 'mailcatch.com', 'maildrop.cc', 'mailinator.com',
+  'mailinator.net', 'mailnesia.com', 'mintemail.com', 'mohmal.com', 'moakt.com',
+  'mytemp.email', 'nada.email', 'sharklasers.com', 'spam4.me', 'spambox.us',
+  'spamgourmet.com', 'temp-mail.io', 'temp-mail.org', 'tempail.com', 'tempmail.com',
+  'tempmail.net', 'tempmailo.com', 'tempr.email', 'throwawaymail.com',
+  'tmpmail.net', 'tmpmail.org', 'trashmail.com', 'trashmail.net', 'yopmail.com',
+  'yopmail.fr', 'yopmail.net',
+]);
+
+/** 生产环境禁止注册的占位测试域名（本地开发测试仍放行） */
+const RESERVED_EMAIL_DOMAINS = new Set([
+  'example.com', 'example.org', 'example.net', 'example.test', 'localhost', 'invalid', 'test.com',
+]);
+
+/** 系统保留用户名，防止冒充官方/客服 */
+const RESERVED_USERNAMES = new Set([
+  'admin', 'administrator', 'root', 'system', 'support', 'service', 'staff',
+  'official', 'operator', 'moderator', 'security', 'help', 'ziwei', 'master',
+  'guest', 'anonymous', 'null', 'undefined', 'login', 'register', 'account',
+]);
+
+/** 用于常数时间兜底校验的虚拟哈希，防止登录时序枚举账号 */
+const DUMMY_PASSWORD_HASH =
+  '00000000000000000000000000000000:' + '0'.repeat(128);
+
+export function userDisplayName(user: Pick<User, 'email' | 'username'>): string {
+  if (user.username && user.username.trim()) return user.username.trim();
+  return user.email.split('@')[0] || user.email;
+}
+
 export function safeReturn(value?: string | null) {
   if (value === '/account/reports' || value === '/ops/orders' ||
       value === '/' || value === '/?mode=compatibility' || value === '/chart' ||
@@ -58,18 +103,58 @@ async function signIn(subject: string, email: string) {
   await createSession(user.id);
 }
 
-function normalizeEmail(raw: unknown): string {
+function normalizeEmail(raw: unknown, { allowTestDomains = false } = {}): string {
   if (typeof raw !== 'string') throw new CommerceError(400, '请输入有效的邮箱地址。');
   const email = raw.trim().toLowerCase();
-  if (!email || email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!email || email.length > 200 || /[\s\u0000-\u001f\u007f]/.test(email) || email.includes('..')) {
     throw new CommerceError(400, '请输入有效的邮箱地址。');
   }
+  const parts = email.split('@');
+  if (parts.length !== 2) throw new CommerceError(400, '请输入有效的邮箱地址。');
+  const [localPart, domain] = parts;
+  if (!localPart || localPart.length > 64 || !domain || domain.length > 190 || !domain.includes('.')) {
+    throw new CommerceError(400, '请输入有效的邮箱地址。');
+  }
+  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(localPart) || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(domain)) {
+    throw new CommerceError(400, '请输入有效的邮箱地址。');
+  }
+  const tld = domain.slice(domain.lastIndexOf('.') + 1);
+  if (tld.length < 2 || /^\d+$/.test(tld)) {
+    throw new CommerceError(400, '邮箱域名格式无效，请检查后重试。');
+  }
+  if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
+    throw new CommerceError(400, '暂不支持一次性临时邮箱，请使用常用邮箱以保障报告与订单找回。');
+  }
+  if (!allowTestDomains && !localTest() && RESERVED_EMAIL_DOMAINS.has(domain)) {
+    throw new CommerceError(400, '请使用真实的常用邮箱地址。');
+  }
   return email;
+}
+
+function normalizeUsername(raw: unknown): string {
+  if (typeof raw !== 'string') throw new CommerceError(400, '请设置用户名（3–24 位字母、数字、下划线或短横线）。');
+  const username = raw.trim();
+  if (username.includes('@')) {
+    throw new CommerceError(400, '用户名不能包含 @ 符号。');
+  }
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{2,23}$/.test(username)) {
+    throw new CommerceError(400, '用户名需为 3–24 位，以字母或数字开头，仅支持字母、数字、下划线和短横线。');
+  }
+  if (RESERVED_USERNAMES.has(username.toLowerCase())) {
+    throw new CommerceError(400, '该用户名为系统保留名称，请换一个。');
+  }
+  return username;
 }
 
 function validatePassword(raw: unknown): string {
   if (typeof raw !== 'string' || raw.length < 8 || raw.length > 128) {
     throw new CommerceError(400, '密码长度需在 8 到 128 位之间。');
+  }
+  if (!/[a-zA-Z]/.test(raw) || !/\d/.test(raw)) {
+    throw new CommerceError(400, '为了保护你的命盘与报告安全，密码需同时包含字母和数字。');
+  }
+  if (/^(.)\1+$/.test(raw)) {
+    throw new CommerceError(400, '密码过于简单，请换一个更强的密码。');
   }
   return raw;
 }
@@ -100,64 +185,111 @@ async function signInGoogle(subject: string, rawEmail: string) {
     await createSession(user.id);
     return;
   }
-  // Google 已验证邮箱若与既有邮箱密码账号一致，直接关联同一用户，避免订单与档案分裂
+  // Google 官方已验证邮箱若匹配既有邮箱账号：
+  // 1) 若该邮箱账号尚未产生任何订单（防未验证邮箱抢注 Pre-hijacking），自动升级为 Google 权威主体并清除未验证密码；
+  // 2) 若该邮箱账号已有订单记录，直接关联同一用户保持订单与档案互通。
   const byEmail = await db.query<User>('SELECT * FROM commerce_users WHERE LOWER(email) = $1 LIMIT 1', [email]);
   if (byEmail.rows[0]) {
-    await createSession(byEmail.rows[0].id);
+    const existing = byEmail.rows[0];
+    if (existing.subject.startsWith('email:')) {
+      const orderCheck = await db.query('SELECT 1 FROM compatibility_orders WHERE user_id = $1 LIMIT 1', [existing.id]);
+      if (!orderCheck.rowCount) {
+        await db.query(
+          'UPDATE commerce_users SET subject = $1, password_hash = NULL WHERE id = $2',
+          [subject, existing.id],
+        );
+      }
+    }
+    await createSession(existing.id);
     return;
   }
   await signIn(subject, email);
 }
 
-export async function registerWithEmail(rawEmail: unknown, rawPassword: unknown) {
+export async function registerWithEmail(rawEmail: unknown, rawPassword: unknown, rawUsername?: unknown) {
+  const username = normalizeUsername(rawUsername);
   const email = normalizeEmail(rawEmail);
   const password = validatePassword(rawPassword);
   const subject = 'email:' + email;
   const db = commerceDb();
-  const existing = await db.query<User>(
+
+  const existingEmail = await db.query<User>(
     'SELECT id, subject, password_hash FROM commerce_users WHERE subject=$1 OR LOWER(email)=$2 LIMIT 1',
     [subject, email],
   );
-  if (existing.rows[0]) {
-    if (!existing.rows[0].password_hash && existing.rows[0].subject.startsWith('google:')) {
+  if (existingEmail.rows[0]) {
+    if (!existingEmail.rows[0].password_hash && existingEmail.rows[0].subject.startsWith('google:')) {
       throw new CommerceError(409, '该邮箱已通过 Google 登录创建账号，请直接使用 Google 登录。');
     }
     throw new CommerceError(409, '该邮箱已注册，请直接登录。');
   }
+
+  const existingUsername = await db.query<User>(
+    'SELECT id FROM commerce_users WHERE LOWER(username)=$1 LIMIT 1',
+    [username.toLowerCase()],
+  );
+  if (existingUsername.rows[0]) {
+    throw new CommerceError(409, '该用户名已被占用，请换一个。');
+  }
+
   const passwordHash = hashPassword(password);
   try {
     const { rows: [user] } = await db.query<User>(
-      'INSERT INTO commerce_users (id, subject, email, password_hash) VALUES ($1,$2,$3,$4) RETURNING id, subject, email',
-      [randomUUID(), subject, email, passwordHash],
+      'INSERT INTO commerce_users (id, subject, email, username, password_hash) VALUES ($1,$2,$3,$4,$5) RETURNING id, subject, email, username',
+      [randomUUID(), subject, email, username, passwordHash],
     );
     await createSession(user.id);
-    return { email: user.email };
+    return { email: user.email, username: user.username ?? null, displayName: userDisplayName(user) };
   } catch (err: unknown) {
     if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505') {
+      const constraint = 'constraint' in err ? String((err as { constraint?: unknown }).constraint ?? '') : '';
+      if (constraint.includes('username')) {
+        throw new CommerceError(409, '该用户名已被占用，请换一个。');
+      }
       throw new CommerceError(409, '该邮箱已注册，请直接登录。');
     }
     throw err;
   }
 }
 
-export async function loginWithEmail(rawEmail: unknown, rawPassword: unknown) {
-  const email = normalizeEmail(rawEmail);
+export function normalizeLoginIdentifier(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().toLowerCase().slice(0, 200);
+}
+
+/** 支持「用户名」或「邮箱」双兼容登录（常数时间校验，避免账号枚举） */
+export async function loginWithEmail(rawIdentifier: unknown, rawPassword: unknown) {
+  const identifier = normalizeLoginIdentifier(rawIdentifier);
+  if (!identifier) {
+    throw new CommerceError(400, '请输入用户名或邮箱地址。');
+  }
   if (typeof rawPassword !== 'string' || !rawPassword) {
     throw new CommerceError(400, '请输入密码。');
   }
-  const subject = 'email:' + email;
-  const { rows: [user] } = await commerceDb().query<User>(
-    'SELECT id, subject, email, password_hash FROM commerce_users WHERE subject=$1 OR LOWER(email)=$2 LIMIT 1',
-    [subject, email],
-  );
+
+  const isEmail = identifier.includes('@');
+  const { rows: [user] } = isEmail
+    ? await commerceDb().query<User>(
+        'SELECT id, subject, email, username, password_hash FROM commerce_users WHERE subject=$1 OR LOWER(email)=$2 LIMIT 1',
+        ['email:' + identifier, identifier],
+      )
+    : await commerceDb().query<User>(
+        'SELECT id, subject, email, username, password_hash FROM commerce_users WHERE LOWER(username)=$1 LIMIT 1',
+        [identifier],
+      );
+
   if (user && !user.password_hash && user.subject.startsWith('google:')) {
-    throw new CommerceError(401, '该邮箱通过 Google 登录创建，请点击「使用 Google 登录」。');
+    throw new CommerceError(401, '该账号已绑定 Google 登录，请点击「使用 Google 账号一键继续」。');
   }
-  if (!user?.password_hash || !verifyPassword(rawPassword, user.password_hash)) {
-    throw new CommerceError(401, '邮箱或密码不正确。');
+
+  const hashToCheck = user?.password_hash ?? DUMMY_PASSWORD_HASH;
+  const matched = verifyPassword(rawPassword, hashToCheck);
+  if (!user?.password_hash || !matched) {
+    throw new CommerceError(401, '用户名、邮箱或密码不正确。');
   }
+
   await createSession(user.id);
-  return { email: user.email };
+  return { email: user.email, username: user.username ?? null, displayName: userDisplayName(user) };
 }
 
 export async function logout() {

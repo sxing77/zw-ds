@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { fetchAccountEmail, readCachedAccountEmail, watchAccountChanges } from '@/lib/commerce/client';
+import { fetchAccount, readCachedAccount, watchAccountChanges, type AccountSummary } from '@/lib/commerce/client';
 import SiteThemeToggle from './SiteThemeToggle';
 import { useChineseScript } from './ScriptProvider';
 import styles from './ZiweiSite.module.css';
@@ -71,16 +71,16 @@ function FallbackNavLinks({ chartPage }: { chartPage: boolean }) {
 
 export function SiteHeader({ chartPage = false, baziPage: _baziPage = false }: { chartPage?: boolean; baziPage?: boolean }) {
   const { script, toggleScript } = useChineseScript();
-  const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const [account, setAccount] = useState<AccountSummary>(null);
 
   useEffect(() => {
     let active = true;
-    const cached = readCachedAccountEmail();
-    if (cached) setAccountEmail(cached);
+    const cached = readCachedAccount();
+    if (cached) setAccount(cached);
 
     const loadMe = (force = false) => {
-      void fetchAccountEmail(force).then(email => {
-        if (active) setAccountEmail(email);
+      void fetchAccount(force).then(next => {
+        if (active) setAccount(next);
       });
     };
     loadMe(false);
@@ -111,12 +111,12 @@ export function SiteHeader({ chartPage = false, baziPage: _baziPage = false }: {
           <Link
             href="/login"
             className="inline-flex items-center gap-1.5 rounded-full bg-[var(--zw-button)] text-[var(--zw-button-ink)] px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
-            title={accountEmail ? `已登录：${accountEmail}` : '登录或注册账号'}
+            title={account ? `已登录：${account.displayName} (${account.email})` : '登录或注册账号'}
           >
-            {accountEmail && (
+            {account && (
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
             )}
-            {accountEmail ? accountEmail.split('@')[0] : '登录'}
+            {account ? account.displayName : '登录'}
           </Link>
           <button
             type="button"

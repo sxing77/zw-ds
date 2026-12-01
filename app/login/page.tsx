@@ -25,6 +25,7 @@ export default async function LoginPage({
         returnTo={returnTo}
         loginFailed={params.login === 'failed'}
         currentEmail={user?.email}
+        currentUsername={user?.username ?? undefined}
       />
     </CommercePage>
   );

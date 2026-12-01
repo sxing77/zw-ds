@@ -12,6 +12,7 @@ interface AuthFormProps {
   returnTo: string;
   loginFailed?: boolean;
   currentEmail?: string;
+  currentUsername?: string;
 }
 
 function GoogleIcon() {
@@ -32,8 +33,11 @@ export default function AuthForm({
   returnTo,
   loginFailed = false,
   currentEmail,
+  currentUsername,
 }: AuthFormProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [identifier, setIdentifier] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -65,7 +69,8 @@ export default function AuthForm({
   }
 
   if (currentEmail) {
-    const initial = currentEmail.slice(0, 1).toUpperCase();
+    const label = currentUsername || currentEmail.split('@')[0];
+    const initial = label.slice(0, 1).toUpperCase();
     return (
       <div className={`${styles.bentoCard} p-7 md:p-8 max-w-xl space-y-6`}>
         <div className="flex items-center gap-4">
@@ -74,7 +79,10 @@ export default function AuthForm({
           </span>
           <div className="min-w-0">
             <div className="text-xs text-[var(--zw-muted)]">当前已登录账号</div>
-            <div className="mt-0.5 font-serif text-xl font-extrabold text-[var(--zw-ink)] truncate">{currentEmail}</div>
+            <div className="mt-0.5 font-serif text-xl font-extrabold text-[var(--zw-ink)] truncate">
+              {label}
+            </div>
+            <div className="text-xs text-[var(--zw-muted)] truncate">{currentEmail}</div>
           </div>
         </div>
         <div className="flex flex-wrap gap-3 pt-2 border-t border-[var(--zw-line)]">
@@ -123,7 +131,11 @@ export default function AuthForm({
     }
     setBusy(true);
     try {
-      await commercePost(mode === 'register' ? 'register' : 'login', { email, password });
+      if (mode === 'register') {
+        await commercePost('register', { username, email, password });
+      } else {
+        await commercePost('login', { identifier, password });
+      }
       window.location.assign(returnTo);
     } catch (e) {
       setError(e instanceof Error ? e.message : '操作失败，请重试。');
@@ -195,7 +207,7 @@ export default function AuthForm({
         {googleEnabled && (
           <div className="flex items-center gap-3 text-[11px] text-[var(--zw-muted)]">
             <span className="flex-1 h-px bg-[var(--zw-line)]" />
-            <span>或使用邮箱密码</span>
+            <span>或使用用户名 / 邮箱密码</span>
             <span className="flex-1 h-px bg-[var(--zw-line)]" />
           </div>
         )}
@@ -211,7 +223,7 @@ export default function AuthForm({
                 : 'text-[var(--zw-muted)] hover:text-[var(--zw-ink)]'
             }`}
           >
-            邮箱登录
+            账号登录
           </button>
           <button
             type="button"
@@ -227,25 +239,63 @@ export default function AuthForm({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div className="space-y-1.5">
-            <label htmlFor="auth-email" className="block text-xs font-semibold text-[var(--zw-ink)]">
-              邮箱地址
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="w-full rounded-2xl border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-3 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none transition-colors"
-            />
-          </div>
+          {mode === 'login' ? (
+            <div className="space-y-1.5">
+              <label htmlFor="auth-identifier" className="block text-xs font-semibold text-[var(--zw-ink)]">
+                用户名或邮箱
+              </label>
+              <input
+                id="auth-identifier"
+                type="text"
+                required
+                autoComplete="username"
+                value={identifier}
+                onChange={e => setIdentifier(e.target.value)}
+                placeholder="输入用户名或常用邮箱"
+                className="w-full rounded-2xl border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-3 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none transition-colors"
+              />
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label htmlFor="auth-username" className="block text-xs font-semibold text-[var(--zw-ink)]">
+                  用户名（3–24 位字母、数字、下划线）
+                </label>
+                <input
+                  id="auth-username"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={24}
+                  autoComplete="username"
+                  value={username}
+                  onChange={e => setUsername(e.target.value)}
+                  placeholder="例如：gabriel_01"
+                  className="w-full rounded-2xl border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-3 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none transition-colors"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="auth-email" className="block text-xs font-semibold text-[var(--zw-ink)]">
+                  常用邮箱（用于订单凭据与账号找回）
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="name@example.com（暂不支持临时邮箱）"
+                  className="w-full rounded-2xl border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-3 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none transition-colors"
+                />
+              </div>
+            </>
+          )}
 
           <div className="space-y-1.5">
             <label htmlFor="auth-password" className="block text-xs font-semibold text-[var(--zw-ink)]">
-              密码{mode === 'register' ? '（至少 8 位）' : ''}
+              密码{mode === 'register' ? '（至少 8 位，需同时含字母和数字）' : ''}
             </label>
             <input
               id="auth-password"
@@ -255,7 +305,7 @@ export default function AuthForm({
               autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               value={password}
               onChange={e => setPassword(e.target.value)}
-              placeholder={mode === 'register' ? '请设置至少 8 位密码' : '请输入密码'}
+              placeholder={mode === 'register' ? '请设置 8 位以上含字母和数字的密码' : '请输入密码'}
               className="w-full rounded-2xl border border-[var(--zw-line)] bg-[var(--zw-input)] px-4 py-3 text-sm text-[var(--zw-ink)] placeholder:text-[var(--zw-muted)] focus:border-[var(--zw-accent)] focus:outline-none transition-colors"
             />
           </div>
@@ -294,7 +344,7 @@ export default function AuthForm({
                 : 'bg-[var(--zw-button)] text-[var(--zw-button-ink)] hover:opacity-90'
             }`}
           >
-            {busy ? '处理中…' : mode === 'register' ? '注册并登录' : '邮箱登录'}
+            {busy ? '处理中…' : mode === 'register' ? '注册并登录' : '登录'}
           </button>
         </form>
 
